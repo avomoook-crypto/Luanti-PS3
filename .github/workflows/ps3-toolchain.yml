@@ -154,6 +154,7 @@ jobs:
           ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" "$PS3DEV/ppu/bin/ppu-gcc"
           ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" "$PS3DEV/ppu/bin/ppu-g++"
           ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" "$PS3DEV/ppu/bin/ppu-ar"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$PS3DEV/ppu/bin/ppu-ranlib"
           ln -sfn "$PS3DEV/ppu/bin" "$RUNNER_TEMP/PSL1GHT-src/ppu/bin"
           ln -sfn "$PS3DEV/ppu/lib" "$RUNNER_TEMP/PSL1GHT-src/ppu/lib"
           mkdir -p "$RUNNER_TEMP/PSL1GHT-src/portlibs"

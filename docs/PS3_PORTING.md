@@ -21,11 +21,11 @@ Consequently, disabling SDL alone cannot produce a usable client: there would be
 
 Two existing projects are relevant, but neither is yet proven to run this Luanti client unchanged:
 
-- `sergiou87/SDL2_PSL1GHT` contains SDL 2.0.13 and a configure script enabling its PSL1GHT video backend. This is close enough to Luanti's SDL2 minimum version (2.0.10) to justify a compatibility experiment. Its README does not establish that it supplies the OpenGL context behavior Irrlicht expects, so that must be tested before adopting it.
+- `sergiou87/SDL2_PSL1GHT` and the maintained fork `humbertodias/SDL2_PSL1GHT` provide an SDL2 video backend for PSL1GHT. The latter's `src/video/psl1ght/SDL_PSL1GHTvideo.c` initializes RSX directly, but its matching `src/render/psl1ght/SDL_PSL1GHTrender.c` is a software-surface/SDL_Renderer implementation. The PS3 video backend does not provide SDL's OpenGL context API (`SDL_GL_CreateContext` / `SDL_GL_SwapWindow`) that Irrlicht's current `CIrrDeviceSDL` path requires. Therefore this SDL port is useful for input/window experiments but is not a drop-in graphics solution for Luanti.
 - `HACKERCHANNEL/PSL1GHT` documents DualShock 3 support, filesystem access, and Berkeley sockets. Its README notes incomplete hostname lookup support, which may affect connecting to servers by hostname.
 - `gzorin/RSXGL` advertises an OpenGL 3.1 implementation, but its STATUS file lists missing GLSL 1.40 support and other incomplete GL features. Luanti prefers its OpenGL 3+ driver but can fall back to legacy OpenGL or GLES2. Do not assume RSXGL is compatible until Luanti's shader and texture paths are checked against its actual implementation.
 
-The lowest-risk experiment is to build a tiny SDL2_PSL1GHT + graphics-context smoke test with the PS3 toolchain first. If that cannot create a context usable by Irrlicht, the project will need a dedicated device/context path instead.
+The SDL2_PSL1GHT source audit has now confirmed the graphics-context gap: it can initialize the RSX and present through its own 2D renderer, but does not supply the OpenGL context path Luanti currently expects. Do not wire this SDL port into the current Irrlicht device and claim a 3D client. The next graphics investigation is whether RSXGL can provide a sufficiently compatible OpenGL implementation, or whether Irrlicht needs a dedicated RSX renderer/device.
 
 ## Port architecture
 
@@ -42,7 +42,7 @@ The renderer choice is a gating decision. Before enabling an OpenGL driver, veri
 
 ## Initial build scaffold
 
-`cmake/toolchains/ps3dev.cmake` now selects the PPU compiler tools from a PS3DEV installation and restricts CMake's target-library/header search to the PPU SDK and PPU portlibs. It is only a cross-compiler configuration scaffold; it has not yet been exercised against a local PS3DEV installation and does not solve the engine's dependency or graphics requirements.
+`cmake/toolchains/ps3dev.cmake` now selects the PPU compiler tools from a PS3DEV installation and restricts CMake's target-library/header search to the PPU SDK and PPU portlibs. GitHub Actions has successfully verified the PPU compiler, compiled the C++17 smoke object, and configured/built a CMake object target with this toolchain (run: https://github.com/avomoook-crypto/Luanti-PS3/actions/runs/50314189503). This validates the compiler/toolchain discovery only; it does not build Luanti or solve its dependency and graphics requirements.
 
 The current PS3DEV setup guide recommends using its prebuilt environment or building it under Linux/Ubuntu WSL on Windows, then exporting `PS3DEV` and `PSL1GHT`. See https://github.com/ps3dev/ps3dev for the maintained environment instructions.
 
@@ -70,4 +70,4 @@ Profile frame time and memory on real PS3 hardware; then tune view distance, tex
 
 ## Current status
 
-Only source inspection and this plan are complete. No PS3 device backend, toolchain, dependency port, EBOOT, or PKG has been created or tested yet.
+The PS3 compiler/CMake smoke test passes in GitHub Actions. The source audit has also ruled out treating SDL2_PSL1GHT's 2D renderer as a drop-in OpenGL backend. No Luanti client, PS3 device/3D renderer, dependency set, EBOOT, or installable PKG has been created or tested yet.

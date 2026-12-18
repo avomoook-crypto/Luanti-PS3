@@ -767,8 +767,10 @@ void CIrrDeviceSDL::createDriver()
 
 #ifdef _IRR_PS3_PLATFORM_
 	ContextManager = new video::CEGLManager();
+	auto *ps3ContextManager = static_cast<video::CEGLManager *>(ContextManager);
 	if (!ContextManager->initialize(CreationParams, {}) ||
 			!ContextManager->generateSurface() ||
+			!ps3ContextManager->getSurfaceSize(Width, Height) ||
 			!ContextManager->generateContext() ||
 			!ContextManager->activateContext(ContextManager->getContext())) {
 		os::Printer::log("Could not initialize PS3 RSXGL/EGL context.", ELL_ERROR);

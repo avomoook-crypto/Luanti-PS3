@@ -713,13 +713,13 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 			assert(false);
 		}
 		if (use_glsl3) {
-			shaders_header << "#define ATTRIBUTE_(n) layout(location = n) in\\n"
-				"#define texture2D texture\\n";
+			shaders_header << "#define ATTRIBUTE_(n) layout(location = n) in\n"
+				"#define texture2D texture\n";
 		} else if (use_glsl13) {
-			shaders_header << "#define ATTRIBUTE_(n) in\\n"
-				"#define texture2D texture\\n";
+			shaders_header << "#define ATTRIBUTE_(n) in\n"
+				"#define texture2D texture\n";
 		} else {
-			shaders_header << "#define ATTRIBUTE_(n) attribute\\n";
+			shaders_header << "#define ATTRIBUTE_(n) attribute\n";
 		}
 
 		// cf. EVertexAttributes.h for the predefined ones
@@ -758,17 +758,17 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 
 		fragment_header = "";
 		if (use_glsl3) {
-			fragment_header += "#define VARYING_ in\\n"
-				"#define gl_FragColor outFragColor\\n"
-				"layout(location = 0) out vec4 outFragColor;\\n";
+			fragment_header += "#define VARYING_ in\n"
+				"#define gl_FragColor outFragColor\n"
+				"layout(location = 0) out vec4 outFragColor;\n";
 		} else if (use_glsl13) {
-			fragment_header += "#define VARYING_ in\\n"
-				"#define gl_FragColor outFragColor\\n"
-				"out vec4 outFragColor;\\n";
+			fragment_header += "#define VARYING_ in\n"
+				"#define gl_FragColor outFragColor\n"
+				"out vec4 outFragColor;\n";
 		} else if (use_glsl15) {
-			fragment_header += "#define VARYING_ in\\n";
+			fragment_header += "#define VARYING_ in\n";
 		} else {
-			fragment_header += "#define VARYING_ varying\\n";
+			fragment_header += "#define VARYING_ varying\n";
 		}
 	} else {
 		/* legacy OpenGL driver */

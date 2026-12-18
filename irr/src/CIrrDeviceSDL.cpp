@@ -433,6 +433,18 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 
 	// create keymap
 	createKeyMap();
+#ifdef _IRR_PS3_PLATFORM_
+	if (!Close) {
+		SDL_JoystickEventState(SDL_ENABLE);
+		if (SDL_NumJoysticks() > 0) {
+			PS3Joystick = SDL_JoystickOpen(0);
+			if (PS3Joystick)
+				os::Printer::log("DualShock 3 connected through PSL1GHT.", ELL_INFORMATION);
+			else
+				os::Printer::log("Could not open PS3 controller.", SDL_GetError(), ELL_WARNING);
+		}
+	}
+#endif
 
 	// create window
 	if (CreationParams.DriverType != video::EDT_NULL) {
@@ -469,6 +481,10 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 //! destructor
 CIrrDeviceSDL::~CIrrDeviceSDL()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	if (PS3Joystick)
+		SDL_JoystickClose(PS3Joystick);
+#endif
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 	for (const auto &p: gamepads)
 		SDL_CloseGamepad(p.second);
@@ -1097,6 +1113,53 @@ bool CIrrDeviceSDL::run()
 			break;
 
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
+#if defined(_IRR_PS3_PLATFORM_) && defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
+		case SDL_JOYAXISMOTION: {
+			static const GamepadAxis axes[] = {
+				GamepadAxis::LEFTX, GamepadAxis::LEFTY,
+				GamepadAxis::RIGHTX, GamepadAxis::RIGHTY
+			};
+			if (SDL_event.jaxis.axis < 4) {
+				irrevent.EventType = EET_GAMEPAD_AXIS_EVENT;
+				irrevent.GamepadAxisEvent.ID = 0;
+				irrevent.GamepadAxisEvent.Axis = axes[SDL_event.jaxis.axis];
+				irrevent.GamepadAxisEvent.Value = SDL_event.jaxis.value;
+				postEventFromUser(irrevent);
+			}
+			break;
+		}
+		case SDL_JOYBUTTONDOWN:
+		case SDL_JOYBUTTONUP: {
+			const bool pressed = SDL_event.type == SDL_JOYBUTTONDOWN;
+			const u8 button = SDL_event.jbutton.button;
+			if (button == 14 || button == 15) {
+				irrevent.EventType = EET_GAMEPAD_AXIS_EVENT;
+				irrevent.GamepadAxisEvent.ID = 0;
+				irrevent.GamepadAxisEvent.Axis = button == 14 ?
+						GamepadAxis::RIGHT_TRIGGER : GamepadAxis::LEFT_TRIGGER;
+				irrevent.GamepadAxisEvent.Value = pressed ? 32767 : 0;
+				postEventFromUser(irrevent);
+				break;
+			}
+			static const GamepadButton buttons[] = {
+				GamepadButton::DPAD_LEFT, GamepadButton::DPAD_DOWN,
+				GamepadButton::DPAD_RIGHT, GamepadButton::DPAD_UP,
+				GamepadButton::START, GamepadButton::RIGHT_STICK,
+				GamepadButton::LEFT_STICK, GamepadButton::BACK,
+				GamepadButton::WEST, GamepadButton::SOUTH,
+				GamepadButton::EAST, GamepadButton::NORTH,
+				GamepadButton::RIGHT_SHOULDER, GamepadButton::LEFT_SHOULDER
+			};
+			if (button < sizeof(buttons) / sizeof(buttons[0])) {
+				irrevent.EventType = EET_GAMEPAD_BUTTON_EVENT;
+				irrevent.GamepadButtonEvent.ID = 0;
+				irrevent.GamepadButtonEvent.Button = buttons[button];
+				irrevent.GamepadButtonEvent.PressedDown = pressed;
+				postEventFromUser(irrevent);
+			}
+			break;
+		}
+#endif
 		case SDL_EVENT_GAMEPAD_ADDED: {
 #ifdef _IRR_USE_SDL3_
 			auto id = SDL_event.gdevice.which;

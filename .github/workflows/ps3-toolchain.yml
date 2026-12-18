@@ -64,7 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ps3-cmake-smoke"
-          cat > "$RUNNER_TEMP/ps3-cmake-smoke/CMakeLists.txt" <<'EOF'
+          cat > "$RUNNER_TEMP/ps3-cmake-smoke/CMakeLists.txt" <<EOF
           cmake_minimum_required(VERSION 3.16)
           project(PS3ToolchainSmoke LANGUAGES CXX)
           add_library(ps3_toolchain_smoke OBJECT "$GITHUB_WORKSPACE/tests/ps3-toolchain-smoke.cpp")

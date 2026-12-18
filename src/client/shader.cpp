@@ -678,8 +678,16 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 	std::string vertex_header, fragment_header, geometry_header;
 	if (m_fully_programmable) {
 		const bool use_glsl3 = m_have_glsl3;
-		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3;
-		if (use_glsl15) {
+#ifdef _IRR_PS3_PLATFORM_
+		const bool use_glsl13 = driver->getDriverType() == video::EDT_OPENGL3;
+#else
+		const bool use_glsl13 = false;
+#endif
+		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3 && !use_glsl13;
+		if (use_glsl13) {
+			shaders_header << "#version 130\\n"
+				<< "#define CENTROID_ centroid\\n";
+		} else if (use_glsl15) {
 			assert(!use_glsl3);
 			shaders_header << "#version 150\n"
 				<< "#define CENTROID_ centroid\n";

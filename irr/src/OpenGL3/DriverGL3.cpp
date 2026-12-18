@@ -21,9 +21,10 @@ OpenGLVersion COpenGL3Driver::getVersionFromOpenGL() const
 	GL.GetIntegerv(GL_MAJOR_VERSION, &major);
 	GL.GetIntegerv(GL_MINOR_VERSION, &minor);
 #ifdef _IRR_PS3_PLATFORM_
-	// RSXGL implements OpenGL 3.1 core; GL_CONTEXT_PROFILE_MASK was added
-	// in 3.2 and is not a valid query on this implementation.
-	return {OpenGLSpec::Core, (u8)major, (u8)minor, 0};
+	// RSXGL's glGetIntegerv only implements a tiny subset of enums and
+	// does not implement GL_MAJOR_VERSION / GL_MINOR_VERSION. Its own
+	// GL_VERSION string reports "3.1.0 RSXGL".
+	return {OpenGLSpec::Core, 3, 1, 0};
 #else
 	GL.GetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
 	// The spec is clear a context can’t be both core and compatibility at the same time.
@@ -80,6 +81,7 @@ void COpenGL3Driver::initFeatures()
 	// RSXGL is a partial 3.1 core implementation. Do not advertise optional
 	// features that its STATUS/API does not guarantee (MSAA textures, arrays,
 	// KHR_debug, float render targets, or UBOs).
+	AnisotropicFilterSupported = false;
 	TextureMultisampleSupported = false;
 	Texture2DArraySupported = false;
 	KHRDebugSupported = false;
@@ -113,6 +115,16 @@ void COpenGL3Driver::initFeatures()
 #endif
 
 	// COGLESCoreExtensionHandler
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL glGetIntegerv/glGetFloatv only supports MAX_TEXTURE_SIZE and
+	// MAX_TEXTURE_IMAGE_UNITS. Avoid unsupported queries during startup.
+	MaxAnisotropy = 1;
+	MaxIndices = 65535;
+	MaxTextureSize = 4096;
+	MaxTextureLODBias = 0.0f;
+	DimAliasedLine[0] = 1.0f;
+	DimAliasedLine[1] = 1.0f;
+#else
 	if (AnisotropicFilterSupported)
 		MaxAnisotropy = GetInteger(GL.MAX_TEXTURE_MAX_ANISOTROPY);
 	MaxIndices = GetInteger(GL_MAX_ELEMENTS_INDICES);
@@ -121,6 +133,7 @@ void COpenGL3Driver::initFeatures()
 		MaxArrayTextureLayers = GetInteger(GL_MAX_ARRAY_TEXTURE_LAYERS);
 	GL.GetFloatv(GL_MAX_TEXTURE_LOD_BIAS, &MaxTextureLODBias);
 	GL.GetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, DimAliasedLine);
+#endif
 	DimAliasedPoint[0] = 1.0f;
 	DimAliasedPoint[1] = 1.0f;
 }

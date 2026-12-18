@@ -1,3 +1,4 @@
+find_package(ZLIB REQUIRED)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
 	pkg_check_modules(PC_LIBZIP QUIET libzip)

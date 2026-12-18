@@ -731,6 +731,7 @@ if(BUILD_CLIENT)
 		lstrpack
 		sha256
 		${FREETYPE_LIBRARY}
+		${ZLIB_LIBRARIES} # FreeType may be built with zlib support; keep it after the static archive.
 		${PLATFORM_LIBS}
 		# on Android, Luanti depends on SDL2 directly
 		# on other platforms, only IrrlichtMt depends on SDL2

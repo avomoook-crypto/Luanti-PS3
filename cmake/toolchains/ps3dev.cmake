@@ -41,6 +41,23 @@ set(CMAKE_CXX_COMPILER "${PS3_PPU_CXX}")
 set(CMAKE_AR "${PS3_PPU_AR}" CACHE FILEPATH "PS3 PPU archiver")
 set(CMAKE_RANLIB "${PS3_PPU_RANLIB}" CACHE FILEPATH "PS3 PPU ranlib")
 
+# Match the CPU and section flags used by the maintained PSL1GHT PPU rules.
+# These are needed for real executable links; the compiler-only smoke test
+# does not exercise any of them.
+set(PS3_PPU_MACHDEP "-mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections")
+set(CMAKE_C_FLAGS_INIT "${PS3_PPU_MACHDEP} -D__PS3__ -D__PSL1GHT__")
+set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX11_USE_C99_STDIO")
+
+# PSL1GHT applications link against these system libraries after the
+# application objects. Keep the flags in the C++ standard libraries tail so
+# static archive order is correct for Luanti's final executable.
+set(CMAKE_EXE_LINKER_FLAGS_INIT
+  "-L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib -Wl,--gc-sections")
+set(CMAKE_C_STANDARD_LIBRARIES_INIT
+  "-lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
+set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
+  "-lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm -lstdc++")
+
 set(CMAKE_FIND_ROOT_PATH
   "${PS3DEV_ROOT}/ppu"
   "${PSL1GHT_ROOT}/ppu"

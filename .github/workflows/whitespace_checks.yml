@@ -5,6 +5,7 @@ name: whitespace_checks
 # (luacheck already checks .lua files)
 on:
   push:
+    branches: [master]
     paths:
       - '**.txt'
       - '**.md'

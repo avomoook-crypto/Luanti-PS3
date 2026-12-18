@@ -128,13 +128,18 @@ public:
 		CCursorControl(CIrrDeviceSDL *dev) :
 				Device(dev), IsVisible(true)
 		{
+#ifndef _IRR_PS3_PLATFORM_
 			initCursors();
+#endif
 		}
 
 		//! Changes the visible state of the mouse cursor.
 		void setVisible(bool visible) override
 		{
 			IsVisible = visible;
+#ifdef _IRR_PS3_PLATFORM_
+			return;
+#endif
 #ifdef _IRR_USE_SDL3_
 			if (visible)
 				SDL_ShowCursor();
@@ -172,13 +177,19 @@ public:
 		//! Sets the new position of the cursor.
 		void setPosition(s32 x, s32 y) override
 		{
+#ifdef _IRR_PS3_PLATFORM_
+			Device->MouseX = x;
+			Device->MouseY = y;
+			return;
+#endif
 #if !defined(__ANDROID__) && !defined(_IRR_EMSCRIPTEN_PLATFORM_)
 			// On Android, this somehow results in a camera jump when enabling
 			// relative mouse mode and it isn't supported anyway.
 			// For Emscripten, browsers don't allow moving the pointer at all.
-			SDL_WarpMouseInWindow(Device->Window,
-					static_cast<int>(x / Device->ScaleX),
-					static_cast<int>(y / Device->ScaleY));
+			if (Device->Window)
+				SDL_WarpMouseInWindow(Device->Window,
+						static_cast<int>(x / Device->ScaleX),
+						static_cast<int>(y / Device->ScaleY));
 #endif
 #ifdef _IRR_USE_SDL3_
 			if (SDL_GetWindowRelativeMouseMode(Device->Window)) {
@@ -214,7 +225,10 @@ public:
 
 		virtual void setRelativeMode(bool relative) override
 		{
-#ifdef _IRR_EMSCRIPTEN_PLATFORM_
+#ifdef _IRR_PS3_PLATFORM_
+			(void)relative;
+			return;
+#elif defined(_IRR_EMSCRIPTEN_PLATFORM_)
 			// Relative mode on the web means asking for a pointer lock,
 			// which the browser will only grant from within an input
 			// event handler. Leave it up to the page embedding the game.
@@ -233,12 +247,16 @@ public:
 		void setActiveIcon(gui::ECURSOR_ICON iconId) override
 		{
 			ActiveIcon = iconId;
+#ifdef _IRR_PS3_PLATFORM_
+			return;
+#endif
 			if (iconId > Cursors.size() || !Cursors[iconId]) {
 				iconId = gui::ECI_NORMAL;
 				if (iconId > Cursors.size() || !Cursors[iconId])
 					return;
 			}
-			SDL_SetCursor(Cursors[iconId].get());
+			if (Device->Window)
+				SDL_SetCursor(Cursors[iconId].get());
 		}
 
 		gui::ECURSOR_ICON getActiveIcon() const override
@@ -302,6 +320,9 @@ private:
 	void logAttributes();
 	SDL_GLContext Context;
 	SDL_Window *Window;
+#ifdef _IRR_PS3_PLATFORM_
+	SDL_Joystick *PS3Joystick = nullptr;
+#endif
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 	std::map<SDL_JoystickID, SDL_Gamepad*> gamepads;
 #ifdef _IRR_USE_SDL3

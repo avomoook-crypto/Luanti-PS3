@@ -35,7 +35,9 @@ bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SE
 		return true;
 
 		// Window is depend on platform.
-#if defined(_IRR_EMSCRIPTEN_PLATFORM_)
+#if defined(_IRR_EMSCRIPTEN_PLATFORM_) || defined(_IRR_PS3_PLATFORM_)
+	// Emscripten and the PS3 RSXGL backend use EGL's default display and
+	// do not expose a native window handle through Irrlicht.
 	EglWindow = 0;
 	EglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
 #endif
@@ -108,13 +110,10 @@ bool CEGLManager::generateSurface()
 	if (EGL_NO_SURFACE == EglSurface)
 		EglSurface = eglCreateWindowSurface(EglDisplay, EglConfig, 0, 0);
 
-	if (EGL_NO_SURFACE == EglSurface)
-		os::Printer::log("Could not create EGL surface.");
-
-#ifdef EGL_VERSION_1_2
-	if (MinorVersion > 1)
-		eglBindAPI(EGL_OPENGL_ES_API);
-#endif
+	if (EGL_NO_SURFACE == EglSurface) {
+		os::Printer::log("Could not create EGL surface.", ELL_ERROR);
+		return false;
+	}
 
 	if (Params.Vsync)
 		eglSwapInterval(EglDisplay, 1);
@@ -132,6 +131,10 @@ EGLConfig CEGLManager::chooseConfig(EConfigStyle confStyle)
 	case EDT_OGLES2:
 	case EDT_WEBGL1:
 		eglOpenGLBIT = EGL_OPENGL_ES2_BIT;
+		break;
+	case EDT_OPENGL:
+	case EDT_OPENGL3:
+		eglOpenGLBIT = EGL_OPENGL_BIT;
 		break;
 	default:
 		break;
@@ -422,6 +425,22 @@ void CEGLManager::destroySurface()
 	EglSurface = EGL_NO_SURFACE;
 }
 
+#ifdef _IRR_PS3_PLATFORM_
+bool CEGLManager::getSurfaceSize(u32 &width, u32 &height) const
+{
+	EGLint surfaceWidth = 0;
+	EGLint surfaceHeight = 0;
+	if (EglSurface == EGL_NO_SURFACE ||
+			!eglQuerySurface(EglDisplay, EglSurface, EGL_WIDTH, &surfaceWidth) ||
+			!eglQuerySurface(EglDisplay, EglSurface, EGL_HEIGHT, &surfaceHeight) ||
+			surfaceWidth <= 0 || surfaceHeight <= 0)
+		return false;
+	width = static_cast<u32>(surfaceWidth);
+	height = static_cast<u32>(surfaceHeight);
+	return true;
+}
+#endif
+
 bool CEGLManager::generateContext()
 {
 	if (EglDisplay == EGL_NO_DISPLAY || EglSurface == EGL_NO_SURFACE)
@@ -441,14 +460,27 @@ bool CEGLManager::generateContext()
 		break;
 	}
 
-	EGLint ContextAttrib[] = {
+	EGLint ContextAttrib[] = { EGL_NONE };
+	const EGLint GLESContextAttrib[] = {
 #ifdef EGL_VERSION_1_3
-			EGL_CONTEXT_CLIENT_VERSION, OpenGLESVersion,
+		EGL_CONTEXT_CLIENT_VERSION, OpenGLESVersion,
 #endif
-			EGL_NONE, 0,
-		};
+		EGL_NONE
+	};
 
-	EglContext = eglCreateContext(EglDisplay, EglConfig, EGL_NO_CONTEXT, ContextAttrib);
+#ifdef EGL_VERSION_1_2
+	// RSXGL exposes desktop OpenGL through EGL_OPENGL_API. GLES clients
+	// must explicitly bind the ES API before creating their context.
+	if (OpenGLESVersion > 0) {
+		if (!eglBindAPI(EGL_OPENGL_ES_API))
+			return false;
+	} else if (!eglBindAPI(EGL_OPENGL_API)) {
+		return false;
+	}
+#endif
+
+	const EGLint *attribs = OpenGLESVersion > 0 ? GLESContextAttrib : ContextAttrib;
+	EglContext = eglCreateContext(EglDisplay, EglConfig, EGL_NO_CONTEXT, attribs);
 
 	if (testEGLError()) {
 		os::Printer::log("Could not create EGL context.", ELL_ERROR);

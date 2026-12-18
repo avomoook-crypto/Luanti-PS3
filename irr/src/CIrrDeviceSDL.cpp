@@ -36,6 +36,9 @@
 #endif
 
 #include "CSDLManager.h"
+#ifdef _IRR_PS3_PLATFORM_
+#include "CEGLManager.h"
+#endif
 
 #ifndef _IRR_USE_SDL3_
 	// SDL2 backwards compatibility for things that were renamed in SDL3.
@@ -407,11 +410,18 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 #ifndef _IRR_USE_SDL3_
 		flags |= SDL_INIT_TIMER;
 #endif
-		if (CreationParams.DriverType != video::EDT_NULL)
+		if (CreationParams.DriverType != video::EDT_NULL) {
+#ifndef _IRR_PS3_PLATFORM_
 			flags |= SDL_INIT_VIDEO;
+#endif
+		}
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 		flags |= SDL_INIT_JOYSTICK;
+#ifdef _IRR_USE_SDL3_
 		flags |= SDL_INIT_GAMEPAD;
+#else
+		flags |= SDL_INIT_GAMECONTROLLER;
+#endif
 #endif
 
 #ifdef _IRR_USE_SDL3_
@@ -427,6 +437,18 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 
 	// create keymap
 	createKeyMap();
+#ifdef _IRR_PS3_PLATFORM_
+	if (!Close) {
+		SDL_JoystickEventState(SDL_ENABLE);
+		if (SDL_NumJoysticks() > 0) {
+			PS3Joystick = SDL_JoystickOpen(0);
+			if (PS3Joystick)
+				os::Printer::log("DualShock 3 connected through PSL1GHT.", ELL_INFORMATION);
+			else
+				os::Printer::log("Could not open PS3 controller.", SDL_GetError(), ELL_WARNING);
+		}
+	}
+#endif
 
 	// create window
 	if (CreationParams.DriverType != video::EDT_NULL) {
@@ -463,6 +485,10 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 //! destructor
 CIrrDeviceSDL::~CIrrDeviceSDL()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	if (PS3Joystick)
+		SDL_JoystickClose(PS3Joystick);
+#endif
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 	for (const auto &p: gamepads)
 		SDL_CloseGamepad(p.second);
@@ -589,6 +615,13 @@ bool CIrrDeviceSDL::createWindow()
 
 bool CIrrDeviceSDL::createWindowWithContext()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	// The PS3 has no SDL window system. RSXGL/EGL owns the full-screen
+	// 720p display; SDL is initialized only for controller events.
+	Width = CreationParams.WindowSize.Width ? CreationParams.WindowSize.Width : 1280;
+	Height = CreationParams.WindowSize.Height ? CreationParams.WindowSize.Height : 720;
+	return true;
+#else
 	u32 SDL_Flags = 0;
 	if (CreationParams.WindowHighPixelDensity)
 		SDL_Flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -721,6 +754,7 @@ bool CIrrDeviceSDL::createWindowWithContext()
 
 	return true;
 #endif // !_IRR_EMSCRIPTEN_PLATFORM_
+#endif // _IRR_PS3_PLATFORM_
 }
 
 //! create the driver
@@ -731,8 +765,24 @@ void CIrrDeviceSDL::createDriver()
 		return;
 	}
 
+#ifdef _IRR_PS3_PLATFORM_
+	ContextManager = new video::CEGLManager();
+	auto *ps3ContextManager = static_cast<video::CEGLManager *>(ContextManager);
+	if (!ContextManager->initialize(CreationParams, {}) ||
+			!ContextManager->generateSurface() ||
+			!ps3ContextManager->getSurfaceSize(Width, Height) ||
+			!ContextManager->generateContext() ||
+			!ContextManager->activateContext(ContextManager->getContext())) {
+		os::Printer::log("Could not initialize PS3 RSXGL/EGL context.", ELL_ERROR);
+		ContextManager->drop();
+		ContextManager = nullptr;
+		Close = true;
+		return;
+	}
+#else
 	ContextManager = new video::CSDLManager(this);
 	ContextManager->initialize(CreationParams, {});
+#endif
 
 	switch (CreationParams.DriverType) {
 	case video::EDT_OPENGL:
@@ -1069,6 +1119,53 @@ bool CIrrDeviceSDL::run()
 			break;
 
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
+#if defined(_IRR_PS3_PLATFORM_) && defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
+		case SDL_JOYAXISMOTION: {
+			static const GamepadAxis axes[] = {
+				GamepadAxis::LEFTX, GamepadAxis::LEFTY,
+				GamepadAxis::RIGHTX, GamepadAxis::RIGHTY
+			};
+			if (SDL_event.jaxis.axis < 4) {
+				irrevent.EventType = EET_GAMEPAD_AXIS_EVENT;
+				irrevent.GamepadAxisEvent.ID = 0;
+				irrevent.GamepadAxisEvent.Axis = axes[SDL_event.jaxis.axis];
+				irrevent.GamepadAxisEvent.Value = SDL_event.jaxis.value;
+				postEventFromUser(irrevent);
+			}
+			break;
+		}
+		case SDL_JOYBUTTONDOWN:
+		case SDL_JOYBUTTONUP: {
+			const bool pressed = SDL_event.type == SDL_JOYBUTTONDOWN;
+			const u8 button = SDL_event.jbutton.button;
+			if (button == 14 || button == 15) {
+				irrevent.EventType = EET_GAMEPAD_AXIS_EVENT;
+				irrevent.GamepadAxisEvent.ID = 0;
+				irrevent.GamepadAxisEvent.Axis = button == 14 ?
+						GamepadAxis::RIGHT_TRIGGER : GamepadAxis::LEFT_TRIGGER;
+				irrevent.GamepadAxisEvent.Value = pressed ? 32767 : 0;
+				postEventFromUser(irrevent);
+				break;
+			}
+			static const GamepadButton buttons[] = {
+				GamepadButton::DPAD_LEFT, GamepadButton::DPAD_DOWN,
+				GamepadButton::DPAD_RIGHT, GamepadButton::DPAD_UP,
+				GamepadButton::START, GamepadButton::RIGHT_STICK,
+				GamepadButton::LEFT_STICK, GamepadButton::BACK,
+				GamepadButton::WEST, GamepadButton::SOUTH,
+				GamepadButton::EAST, GamepadButton::NORTH,
+				GamepadButton::RIGHT_SHOULDER, GamepadButton::LEFT_SHOULDER
+			};
+			if (button < sizeof(buttons) / sizeof(buttons[0])) {
+				irrevent.EventType = EET_GAMEPAD_BUTTON_EVENT;
+				irrevent.GamepadButtonEvent.ID = 0;
+				irrevent.GamepadButtonEvent.Button = buttons[button];
+				irrevent.GamepadButtonEvent.PressedDown = pressed;
+				postEventFromUser(irrevent);
+			}
+			break;
+		}
+#endif
 		case SDL_EVENT_GAMEPAD_ADDED: {
 #ifdef _IRR_USE_SDL3_
 			auto id = SDL_event.gdevice.which;
@@ -1201,7 +1298,12 @@ float CIrrDeviceSDL::getDisplayDensity() const
 
 void CIrrDeviceSDL::SwapWindow()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	if (ContextManager)
+		ContextManager->swapBuffers();
+#else
 	SDL_GL_SwapWindow(Window);
+#endif
 }
 
 //! pause execution temporarily
@@ -1226,6 +1328,8 @@ void CIrrDeviceSDL::sleep(u32 timeMs, bool pauseTimer)
 //! sets the caption of the window
 void CIrrDeviceSDL::setWindowCaption(const wchar_t *text)
 {
+	if (!Window)
+		return;
 	core::stringc textc;
 	core::wStringToUTF8(textc, text);
 	SDL_SetWindowTitle(Window, textc.c_str());
@@ -1280,7 +1384,10 @@ void CIrrDeviceSDL::closeDevice()
 //! Sets if the window should be resizable in windowed mode.
 void CIrrDeviceSDL::setResizable(bool resize)
 {
-#ifdef _IRR_EMSCRIPTEN_PLATFORM_
+#ifdef _IRR_PS3_PLATFORM_
+	(void)resize;
+	return;
+#elif defined(_IRR_EMSCRIPTEN_PLATFORM_)
 	os::Printer::log("Resizable not available on the web.", ELL_WARNING);
 	return;
 #else  // !_IRR_EMSCRIPTEN_PLATFORM_
@@ -1326,11 +1433,18 @@ void CIrrDeviceSDL::restoreWindow()
 
 bool CIrrDeviceSDL::isWindowMaximized() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_MAXIMIZED) != 0;
+#endif
 }
 
 bool CIrrDeviceSDL::isFullscreen() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#endif
 	if (!Window)
 		return false;
 
@@ -1358,6 +1472,10 @@ u32 CIrrDeviceSDL::getFullscreenFlag(bool fullscreen)
 
 bool CIrrDeviceSDL::setFullscreen(bool fullscreen)
 {
+#ifdef _IRR_PS3_PLATFORM_
+	(void)fullscreen;
+	return true; // RSXGL owns a fixed full-screen display.
+#endif
 	if (!Window)
 		return false;
 #ifdef _IRR_USE_SDL3_
@@ -1381,12 +1499,19 @@ bool CIrrDeviceSDL::isWindowVisible() const
 //! Checks if the Irrlicht device supports touch events.
 bool CIrrDeviceSDL::supportsTouchEvents() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return true;
+#endif
 }
 
 //! returns if window is active. if not, nothing need to be drawn
 bool CIrrDeviceSDL::isWindowActive() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#endif
 #ifdef _IRR_EMSCRIPTEN_PLATFORM_
 	// Hidden test only does something in some browsers (when tab in background or window is minimized)
 	// In other browsers code automatically doesn't seem to be called anymore.
@@ -1407,13 +1532,21 @@ bool CIrrDeviceSDL::isWindowActive() const
 //! returns if window has focus.
 bool CIrrDeviceSDL::isWindowFocused() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+#endif
 }
 
 //! returns if window is minimized.
 bool CIrrDeviceSDL::isWindowMinimized() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_MINIMIZED) != 0;
+#endif
 }
 
 bool CIrrDeviceSDL::showErrorMessageBox(SDL_Window *window, const char *title, const char *message)

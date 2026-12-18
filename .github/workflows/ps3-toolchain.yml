@@ -1,0 +1,291 @@
+name: Build Luanti PS3 client and PKG
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ps3-platform-bootstrap
+    paths:
+      - ".github/workflows/ps3-toolchain.yml"
+      - "cmake/toolchains/ps3dev.cmake"
+      - "cmake/Modules/FindSDL2.cmake"
+      - "tests/ps3-toolchain-smoke.cpp"
+      - "irr/src/CEGLManager.cpp"
+      - "irr/src/CEGLManager.h"
+      - "irr/src/CIrrDeviceSDL.cpp"
+      - "irr/src/CIrrDeviceSDL.h"
+      - "irr/src/OpenGL3/DriverGL3.cpp"
+      - "irr/src/OpenGL/Driver.cpp"
+      - "irr/src/OpenGL/MaterialRenderer.cpp"
+      - "src/client/shader.cpp"
+      - "CMakeLists.txt"
+      - "irr/src/CMakeLists.txt"
+      - "irr/include/IContextManager.h"
+
+permissions:
+  contents: read
+
+jobs:
+  ppu-toolchain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Luanti
+        uses: actions/checkout@v4
+
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl jq tar
+
+      - name: Download the official PS3DEV Linux toolchain package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset_url="$(gh api repos/ps3dev/ps3toolchain/releases \
+            --jq 'map(select(.prerelease and (.draft | not))) | sort_by(.published_at) | reverse | .[0].assets[] | select(.name == "ps3dev-linux-X64.tar.gz") | .browser_download_url')"
+          if [ -z "$asset_url" ]; then
+            echo "No matching Linux x64 PS3DEV toolchain release asset was found." >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/ps3dev"
+          curl --fail --location "$asset_url" | tar -xz -C "$RUNNER_TEMP/ps3dev"
+          echo "PS3DEV=$RUNNER_TEMP/ps3dev/ps3dev" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ps3dev/ps3dev/ppu/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/ps3dev/spu/bin" >> "$GITHUB_PATH"
+
+      - name: Verify PPU compiler
+        run: |
+          set -euo pipefail
+          powerpc64-ps3-elf-gcc --version
+          powerpc64-ps3-elf-g++ --version
+          echo "PPU compiler target: $(powerpc64-ps3-elf-gcc -dumpmachine)"
+          command -v powerpc64-ps3-elf-readelf
+          powerpc64-ps3-elf-readelf --version
+
+      - name: Compile a C++17 PS3 target smoke test
+        run: |
+          set -euo pipefail
+          powerpc64-ps3-elf-g++ -std=c++17 -Wall -Wextra -Werror -c \
+            tests/ps3-toolchain-smoke.cpp \
+            -o ps3-toolchain-smoke.o
+          file ps3-toolchain-smoke.o
+          powerpc64-ps3-elf-readelf -h ps3-toolchain-smoke.o
+
+      - name: Configure and build with the CMake toolchain
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ps3-cmake-smoke"
+          cat > "$RUNNER_TEMP/ps3-cmake-smoke/CMakeLists.txt" <<EOF
+          cmake_minimum_required(VERSION 3.16)
+          project(PS3ToolchainSmoke LANGUAGES CXX)
+          add_library(ps3_toolchain_smoke OBJECT "$GITHUB_WORKSPACE/tests/ps3-toolchain-smoke.cpp")
+          target_compile_features(ps3_toolchain_smoke PRIVATE cxx_std_17)
+          EOF
+          cmake -S "$RUNNER_TEMP/ps3-cmake-smoke" \
+            -B "$RUNNER_TEMP/ps3-cmake-smoke/build" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake"
+          cmake --build "$RUNNER_TEMP/ps3-cmake-smoke/build" --verbose
+
+      - name: Upload compiler test object
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps3-ppu-toolchain-smoke-test
+          path: ps3-toolchain-smoke.o
+          if-no-files-found: error
+
+  luanti-ps3-client-and-pkg:
+    runs-on: ubuntu-latest
+    container: scummvm/dockerized-toolchains:ps3
+    steps:
+      - name: Check out Luanti
+        uses: actions/checkout@v4
+
+      - name: Install RSXGL build prerequisites
+        run: |
+          set -euo pipefail
+          unset HOST PREFIX AR AS CXXFILT LD NM OBJCOPY OBJDUMP RANLIB READELF STRINGS STRIP GCC CPP CXX CC ACLOCAL_PATH PKG_CONFIG_LIBDIR
+          printf "deb http://deb.debian.org/debian bullseye main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://deb.debian.org/debian bullseye-updates main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://security.debian.org bullseye-security main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          apt-get update
+          wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
+          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync libgmp-dev libssl-dev zlib1g-dev
+          echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"
+          test -x "${PS3DEV:-/usr/local/ps3dev}/ppu/bin/powerpc64-ps3-elf-g++"
+
+      - name: Build RSXGL against current PSL1GHT toolchain
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/gzorin/RSXGL.git "$RUNNER_TEMP/RSXGL"
+          cd "$RUNNER_TEMP/RSXGL"
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export PSL1GHT="${PSL1GHT:-$PS3DEV}"
+          export PYTHON=/usr/bin/python2
+          autoreconf -fiv
+          ./configure --disable-samples
+          make -j"$(nproc)"
+          test -f src/library/libEGL.a
+          test -f src/library/libGL.a
+          make install
+          test -f "$PS3DEV/ppu/include/EGL/egl.h"
+          test -f "$PS3DEV/ppu/lib/libEGL.a"
+          test -f "$PS3DEV/ppu/lib/libGL.a"
+
+      - name: Build SDL2 PSL1GHT input backend
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export PSL1GHT="${PSL1GHT:-$PS3DEV}"
+          git clone --depth 1 https://github.com/humbertodias/SDL2_PSL1GHT.git "$RUNNER_TEMP/SDL2_PSL1GHT"
+          cd "$RUNNER_TEMP/SDL2_PSL1GHT"
+          chmod +x script.sh
+          ./script.sh
+          make -j"$(nproc)"
+          make install
+
+      - name: Build the POSIX thread library for Luanti and SQLite
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          git clone --depth 1 https://github.com/tbwcjw/pthread-emb-ps3.git "$RUNNER_TEMP/pthread-emb-ps3"
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          mkdir -p "$PS3DEV/ppu/bin" "$PS3DEV/portlibs/ppu/lib/pkgconfig"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" "$PS3DEV/ppu/bin/ppu-gcc"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" "$PS3DEV/ppu/bin/ppu-g++"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" "$PS3DEV/ppu/bin/ppu-ar"
+          ln -sfn "$PS3DEV/ppu/bin" "$RUNNER_TEMP/PSL1GHT-src/ppu/bin"
+          ln -sfn "$PS3DEV/ppu/lib" "$RUNNER_TEMP/PSL1GHT-src/ppu/lib"
+          mkdir -p "$RUNNER_TEMP/PSL1GHT-src/portlibs"
+          ln -sfn "$PS3DEV/portlibs/ppu" "$RUNNER_TEMP/PSL1GHT-src/portlibs/ppu"
+          export PATH="$PS3DEV/ppu/bin:$PS3DEV/bin:$PATH"
+          make -C "$RUNNER_TEMP/pthread-emb-ps3/src/platform/psl1ght" \
+            install PSL1GHT="$RUNNER_TEMP/PSL1GHT-src" -j"$(nproc)"
+          test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
+          test -f "$PS3DEV/portlibs/ppu/include/pthread.h"
+
+      - name: Build Luanti's missing PS3 database and compression libraries
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          prefix="$PS3DEV/portlibs/ppu"
+          toolchain="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake"
+
+          git clone --depth 1 --branch v1.5.7 https://github.com/facebook/zstd.git "$RUNNER_TEMP/zstd"
+          cmake -S "$RUNNER_TEMP/zstd/build/cmake" -B "$RUNNER_TEMP/zstd-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
+            -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_SHARED=OFF \
+            -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/zstd-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/zstd-build"
+
+          curl --fail --location "https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip" \
+            --output "$RUNNER_TEMP/sqlite.zip"
+          mkdir -p "$RUNNER_TEMP/sqlite-src"
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP/sqlite-src"
+          sqlite_dir="$(find "$RUNNER_TEMP/sqlite-src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          powerpc64-ps3-elf-gcc -O2 -DSQLITE_THREADSAFE=1 \
+            -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
+            -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
+          mkdir -p "$prefix/include" "$prefix/lib"
+          powerpc64-ps3-elf-ar rcs "$prefix/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          cp "$sqlite_dir/sqlite3.h" "$sqlite_dir/sqlite3ext.h" "$prefix/include/"
+
+          git clone --depth 1 --branch v1.11.4 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"
+          cmake -S "$RUNNER_TEMP/libzip" -B "$RUNNER_TEMP/libzip-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
+            -DCMAKE_PREFIX_PATH="$prefix" -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF \
+            -DBUILD_DOC=OFF -DENABLE_OPENSSL=OFF -DENABLE_BZIP2=OFF \
+            -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF
+          cmake --build "$RUNNER_TEMP/libzip-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/libzip-build"
+
+      - name: Configure the complete Luanti client for PS3
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_CLIENT=ON -DBUILD_SERVER=OFF \
+            -DBUILD_UNITTESTS=OFF -DBUILD_BENCHMARKS=OFF -DBUILD_DOCUMENTATION=OFF \
+            -DENABLE_SOUND=OFF -DENABLE_CURL=OFF -DENABLE_GETTEXT=OFF \
+            -DENABLE_POSTGRESQL=OFF -DENABLE_LEVELDB=OFF -DENABLE_REDIS=OFF \
+            -DENABLE_SPATIAL=OFF -DENABLE_OPENSSL=OFF -DENABLE_CURSES=OFF \
+            -DENABLE_LUAJIT=OFF -DENABLE_SYSTEM_GMP=OFF -DENABLE_SYSTEM_JSONCPP=OFF \
+            -DENABLE_OPENGL=OFF -DENABLE_OPENGL3=ON -DUSE_SDL2_STATIC=ON \
+            -DRUN_IN_PLACE=ON -DCUSTOM_BINDIR=. -DCUSTOM_SHAREDIR=.
+
+      - name: Build the complete Luanti PS3 client
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/luanti-ps3-configure" --target luanti --parallel 2
+          mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
+          cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage" --component Unspecified
+          git clone --depth 1 https://github.com/luanti-org/minetest_game.git "$RUNNER_TEMP/minetest_game"
+          mkdir -p "$RUNNER_TEMP/luanti-ps3-stage/games"
+          cp -a "$RUNNER_TEMP/minetest_game" "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game"
+          rm -rf "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game/.git"
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} \;
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} \;
+
+      - name: Upload complete PS3 client build
+        uses: actions/upload-artifact@v4
+        with:
+          name: luanti-ps3-client-build
+          path: |
+            ${{ runner.temp }}/luanti-ps3-stage
+          if-no-files-found: error
+
+      - name: Build the PSL1GHT SELF and PKG host tools
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          if [ ! -d "$RUNNER_TEMP/PSL1GHT-src/.git" ]; then
+            git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          fi
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" -j"$(nproc)"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" install
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" -j"$(nproc)"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" install
+          for tool in make_self_npdrm package_finalize sfo pkg; do
+            test -x "$PS3DEV/bin/$tool"
+          done
+          test -f "$PS3DEV/bin/sfo.xml"
+          test -f "$PS3DEV/bin/ICON0.PNG"
+
+      - name: Package Luanti as a PS3 homebrew PKG
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          CONTENTID="UP0001-LUAN00001_00-0000000000000000"
+          APPID="LUAN00001"
+          stage="$RUNNER_TEMP/luanti-ps3-stage"
+          pkgroot="$RUNNER_TEMP/luanti-ps3-pkg"
+          mkdir -p "$pkgroot/USRDIR"
+          test -x "$stage/luanti"
+          cp -a "$stage/." "$pkgroot/USRDIR/"
+          powerpc64-ps3-elf-strip "$stage/luanti" -o "$RUNNER_TEMP/luanti-stripped.elf"
+          "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
+          rm -f "$pkgroot/USRDIR/luanti"
+          "$PS3DEV/bin/sfo" --title "Luanti" --appid "$APPID" -f "$PS3DEV/bin/sfo.xml" "$pkgroot/PARAM.SFO"
+          cp "$PS3DEV/bin/ICON0.PNG" "$pkgroot/ICON0.PNG"
+          "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$RUNNER_TEMP/Luanti-PS3.pkg"
+          cp "$RUNNER_TEMP/Luanti-PS3.pkg" "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg"
+          "$PS3DEV/bin/package_finalize" "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg"
+          mv -f "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg" "$RUNNER_TEMP/Luanti-PS3.pkg"
+          test -s "$RUNNER_TEMP/Luanti-PS3.pkg"
+          file "$RUNNER_TEMP/Luanti-PS3.pkg"
+          "$PS3DEV/bin/pkg" -l "$RUNNER_TEMP/Luanti-PS3.pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "USRDIR/EBOOT.BIN" "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "PARAM.SFO" "$RUNNER_TEMP/luanti-pkg-list.txt"
+          ls -lh "$RUNNER_TEMP/Luanti-PS3.pkg"
+
+      - name: Upload PS3HEN package candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luanti-PS3-HEN-PKG
+          path: "$RUNNER_TEMP/Luanti-PS3.pkg"
+          if-no-files-found: error

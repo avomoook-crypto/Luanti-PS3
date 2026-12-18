@@ -9,6 +9,10 @@ option(USE_SDL2_STATIC "Link with SDL2 static libraries" FALSE)
 option(USE_SDL3 "Use the SDL3 backend instead of SDL2" ${DEFAULT_SDL3})
 option(USE_SDL3_STATIC "Link with SDL3 static libraries" FALSE)
 
+if(PS3_TARGET)
+	set(USE_SDL2_STATIC TRUE CACHE BOOL "Link with PS3 SDL2 static library" FORCE)
+endif()
+
 
 # Compiler flags
 
@@ -73,7 +77,9 @@ endif()
 
 # Device
 
-if(WIN32)
+if(PS3_TARGET)
+	add_compile_definitions(_IRR_PS3_PLATFORM_ _IRR_COMPILE_WITH_EGL_MANAGER_ _IRR_POSIX_API_)
+elseif(WIN32)
 	add_compile_definitions(_IRR_WINDOWS_ _IRR_WINDOWS_API_)
 elseif(APPLE)
 	add_compile_definitions(_IRR_OSX_PLATFORM_)
@@ -101,6 +107,13 @@ if(NOT ANDROID)
 	set(DEFAULT_OPENGL3 TRUE)
 endif()
 option(ENABLE_OPENGL3 "Enable OpenGL 3+" ${DEFAULT_OPENGL3})
+
+if(PS3_TARGET)
+	# RSXGL exposes desktop OpenGL through EGL; the legacy fixed-function
+	# driver is not compatible with its OpenGL core profile.
+	set(ENABLE_OPENGL FALSE CACHE BOOL "Disable legacy OpenGL on PS3" FORCE)
+	set(ENABLE_OPENGL3 TRUE CACHE BOOL "Enable OpenGL 3+ on PS3" FORCE)
+endif()
 
 if(ANDROID OR EMSCRIPTEN)
 	set(ENABLE_OPENGL FALSE)
@@ -164,9 +177,15 @@ if(OPENGL_DIRECT_LINK)
 	find_package(OpenGL REQUIRED)
 endif()
 
-if(EMSCRIPTEN)
+if(EMSCRIPTEN OR PS3_TARGET)
 	find_path(EGL_INCLUDE_DIR EGL/egl.h)
 	find_library(EGL_LIBRARY NAMES EGL)
+	if(PS3_TARGET)
+		find_library(RSXGL_GL_LIBRARY NAMES GL)
+		if(NOT EGL_INCLUDE_DIR OR NOT EGL_LIBRARY OR NOT RSXGL_GL_LIBRARY)
+			message(FATAL_ERROR "PS3 RSXGL EGL/GL headers and libraries not found. Build and install RSXGL into the PS3DEV PPU prefix first.")
+		endif()
+	endif()
 endif()
 
 set(USE_SDL2_SHARED FALSE)
@@ -210,10 +229,43 @@ int main() {}" CHECK_SDL_VERSION)
 	endif()
 
 	# ...no target either.
-	if(NOT TARGET SDL2::SDL2)
+	if(NOT TARGET SDL2::SDL2 AND NOT PS3_TARGET)
 		add_library(SDL2::SDL2 SHARED IMPORTED)
 		set_target_properties(SDL2::SDL2 PROPERTIES
 			IMPORTED_LOCATION "${SDL2_LIBRARIES}")
+	endif()
+
+	if(PS3_TARGET AND USE_SDL2_STATIC AND NOT TARGET SDL2::SDL2-static)
+		# The PS3 SDL2_PSL1GHT port installs a static libSDL2.a and does not
+		# ship SDL2's upstream CMake package targets. Create the target that
+		# Irrlicht links below from the library found by FindSDL2.cmake.
+		find_library(PS3_SDL2_STATIC_LIBRARY
+			NAMES SDL2
+			HINTS "${PS3DEV_ROOT}/portlibs/ppu/lib"
+			NO_DEFAULT_PATH)
+		if(NOT PS3_SDL2_STATIC_LIBRARY)
+			message(FATAL_ERROR "PS3 SDL2 static library libSDL2.a not found in PS3DEV portlibs")
+		endif()
+		add_library(SDL2::SDL2-static STATIC IMPORTED GLOBAL)
+		set_target_properties(SDL2::SDL2-static PROPERTIES
+			IMPORTED_LOCATION "${PS3_SDL2_STATIC_LIBRARY}"
+			INTERFACE_INCLUDE_DIRECTORIES "${SDL2_INCLUDE_DIRS}")
+		find_program(PS3_SDL2_CONFIG sdl2-config
+			HINTS "${PS3DEV_ROOT}/portlibs/ppu/bin" NO_DEFAULT_PATH)
+		if(NOT PS3_SDL2_CONFIG)
+			message(FATAL_ERROR "PS3 SDL2 sdl2-config not found; cannot determine PSL1GHT link dependencies")
+		endif()
+		execute_process(COMMAND "${PS3_SDL2_CONFIG}" --static-libs
+			OUTPUT_VARIABLE PS3_SDL2_STATIC_LINK_FLAGS
+			OUTPUT_STRIP_TRAILING_WHITESPACE
+			RESULT_VARIABLE PS3_SDL2_CONFIG_RESULT)
+		if(NOT PS3_SDL2_CONFIG_RESULT EQUAL 0)
+			message(FATAL_ERROR "Could not query PS3 SDL2 static link dependencies")
+		endif()
+		separate_arguments(PS3_SDL2_STATIC_LINK_LIBRARIES UNIX_COMMAND "${PS3_SDL2_STATIC_LINK_FLAGS}")
+		list(REMOVE_ITEM PS3_SDL2_STATIC_LINK_LIBRARIES "-lSDL2")
+		set_target_properties(SDL2::SDL2-static PROPERTIES
+			INTERFACE_LINK_LIBRARIES "${PS3_SDL2_STATIC_LINK_LIBRARIES}")
 	endif()
 endif()
 
@@ -514,6 +566,7 @@ target_link_libraries(IrrlichtMt PRIVATE
 
 	"$<$<BOOL:${OPENGL_DIRECT_LINK}>:${OPENGL_LIBRARIES}>"
 	${EGL_LIBRARY}
+	$<$<BOOL:${PS3_TARGET}>:${RSXGL_GL_LIBRARY}>
 
 	# incl. transitive SDL2 dependencies for static linking
 	"$<$<PLATFORM_ID:Android>:-landroid -llog -lGLESv2 -lGLESv1_CM -lOpenSLES>"

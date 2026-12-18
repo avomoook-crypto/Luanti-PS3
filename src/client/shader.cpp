@@ -404,6 +404,10 @@ public:
 			// with an extension, but to practically use them you need 3.0.
 			return m_have_glsl3;
 		}
+#ifdef _IRR_PS3_PLATFORM_
+		if (driver->getDriverType() == video::EDT_OPENGL3)
+			return false; // RSXGL does not implement texture arrays.
+#endif
 		return m_fully_programmable;
 	}
 
@@ -678,8 +682,17 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 	std::string vertex_header, fragment_header, geometry_header;
 	if (m_fully_programmable) {
 		const bool use_glsl3 = m_have_glsl3;
-		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3;
-		if (use_glsl15) {
+#ifdef _IRR_PS3_PLATFORM_
+		const bool use_glsl13 = driver->getDriverType() == video::EDT_OPENGL3;
+#else
+		const bool use_glsl13 = false;
+#endif
+		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3 && !use_glsl13;
+		if (use_glsl13) {
+			shaders_header << "#version 130\n"
+				<< "#define CENTROID_ centroid\n"
+				<< "#define lowp\n#define mediump\n#define highp\n";
+		} else if (use_glsl15) {
 			assert(!use_glsl3);
 			shaders_header << "#version 150\n"
 				<< "#define CENTROID_ centroid\n";
@@ -707,6 +720,9 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 		if (use_glsl3) {
 			shaders_header << "#define ATTRIBUTE_(n) layout(location = n) in\n"
 				"#define texture2D texture\n";
+		} else if (use_glsl13) {
+			shaders_header << "#define ATTRIBUTE_(n) in\n"
+				"#define texture2D texture\n";
 		} else {
 			shaders_header << "#define ATTRIBUTE_(n) attribute\n";
 		}
@@ -722,7 +738,7 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 			ATTRIBUTE_(1) mediump vec3 inVertexNormal;
 			ATTRIBUTE_(2) lowp vec4 inVertexColor_raw;
 		)";
-		if (use_glsl3 || use_glsl15)
+		if (use_glsl3 || use_glsl15 || use_glsl13)
 			vertex_header += "ATTRIBUTE_(3) mediump uint inVertexAux;";
 		vertex_header += R"(
 			ATTRIBUTE_(4) mediump vec2 inTexCoord0;
@@ -736,7 +752,7 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 		}
 		// GLSL 1.5 is a weird version that doesn't have `layout(location=...)`
 		// but `varying` is already deprecated and replaced by `in`/`out`.
-		if (use_glsl3 || use_glsl15) {
+		if (use_glsl3 || use_glsl15 || use_glsl13) {
 			vertex_header += "#define VARYING_ out\n";
 		} else {
 			vertex_header += "#define VARYING_ varying\n";
@@ -750,6 +766,10 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 			fragment_header += "#define VARYING_ in\n"
 				"#define gl_FragColor outFragColor\n"
 				"layout(location = 0) out vec4 outFragColor;\n";
+		} else if (use_glsl13) {
+			fragment_header += "#define VARYING_ in\n"
+				"#define gl_FragColor outFragColor\n"
+				"out vec4 outFragColor;\n";
 		} else if (use_glsl15) {
 			fragment_header += "#define VARYING_ in\n";
 		} else {

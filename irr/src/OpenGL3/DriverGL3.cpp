@@ -17,6 +17,12 @@ E_DRIVER_TYPE COpenGL3Driver::getDriverType() const
 
 OpenGLVersion COpenGL3Driver::getVersionFromOpenGL() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL's glGetIntegerv only implements a tiny subset of enums and
+	// does not implement GL_MAJOR_VERSION / GL_MINOR_VERSION. Its own
+	// GL_VERSION string reports "3.1.0 RSXGL".
+	return {OpenGLSpec::Core, 3, 1, 0};
+#else
 	GLint major = 0, minor = 0, profile = 0;
 	GL.GetIntegerv(GL_MAJOR_VERSION, &major);
 	GL.GetIntegerv(GL_MINOR_VERSION, &minor);
@@ -29,16 +35,23 @@ OpenGLVersion COpenGL3Driver::getVersionFromOpenGL() const
 		return {OpenGLSpec::Core, (u8)major, (u8)minor, 0};
 	os::Printer::log("Got unrecognized OpenGL profile", ELL_ERROR);
 	return {OpenGLSpec::Core, (u8)major, (u8)minor, 0};
+#endif
 }
 
 void COpenGL3Driver::initFeatures()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	if (Version.Spec != OpenGLSpec::Core || !isVersionAtLeast(3, 1)) {
+		throw std::runtime_error("PS3 RSXGL backend requires an OpenGL 3.1 core context");
+	}
+#else
 	if (Version.Spec != OpenGLSpec::Compat) {
 		throw std::runtime_error("OpenGL 3 driver requires Compatibility context");
 	}
 	if (!isVersionAtLeast(3, 2)) {
 		throw std::runtime_error("OpenGL 3 driver requires OpenGL >= 3.2");
 	}
+#endif
 	initExtensions();
 
 	TextureFormats[ECF_A1R5G5B5] = {GL_RGB5_A1, GL_BGRA, GL_UNSIGNED_SHORT_1_5_5_5_REV}; // WARNING: may not be renderable
@@ -64,16 +77,34 @@ void COpenGL3Driver::initFeatures()
 	AnisotropicFilterSupported = isVersionAtLeast(4, 6) || queryExtension("GL_ARB_texture_filter_anisotropic") || queryExtension("GL_EXT_texture_filter_anisotropic");
 	LODBiasSupported = true;
 	BlendMinMaxSupported = true;
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL is a partial 3.1 core implementation. Do not advertise optional
+	// features that its STATUS/API does not guarantee (MSAA textures, arrays,
+	// KHR_debug, float render targets, or UBOs).
+	AnisotropicFilterSupported = false;
+	TextureMultisampleSupported = false;
+	Texture2DArraySupported = false;
+	KHRDebugSupported = false;
+	RenderToFloatTextureSupported = false;
+#else
 	TextureMultisampleSupported = true;
 	Texture2DArraySupported = true;
 	KHRDebugSupported = isVersionAtLeast(4, 6) || queryExtension("GL_KHR_debug");
+	RenderToFloatTextureSupported = true;
+#endif
 	if (KHRDebugSupported)
 		MaxLabelLength = GetInteger(GL.MAX_LABEL_LENGTH);
-	RenderToFloatTextureSupported = true;
 
 	// COGLESCoreExtensionHandler::Feature
 	static_assert(MATERIAL_MAX_TEXTURES <= 16, "Only up to 16 textures are guaranteed");
 	Feature.BlendOperation = true;
+#ifdef _IRR_PS3_PLATFORM_
+	Feature.TexStorage = false; // RSXGL does not expose glTexStorage*.
+	Feature.ColorAttachment = 1;
+	Feature.MaxTextureUnits = MATERIAL_MAX_TEXTURES;
+	Feature.MultipleRenderTarget = 1;
+	Feature.MaxUBOSize = 0;
+#else
 	Feature.TexStorage = isVersionAtLeast(4, 2) || queryExtension("GL_ARB_texture_storage");
 	Feature.ColorAttachment = GetInteger(GL_MAX_COLOR_ATTACHMENTS);
 	Feature.MaxTextureUnits = MATERIAL_MAX_TEXTURES;
@@ -81,8 +112,19 @@ void COpenGL3Driver::initFeatures()
 	GLint ubo_max_size;
 	GL.GetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &ubo_max_size);
 	Feature.MaxUBOSize = static_cast<size_t>(ubo_max_size);
+#endif
 
 	// COGLESCoreExtensionHandler
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL glGetIntegerv/glGetFloatv only supports MAX_TEXTURE_SIZE and
+	// MAX_TEXTURE_IMAGE_UNITS. Avoid unsupported queries during startup.
+	MaxAnisotropy = 1;
+	MaxIndices = 65535;
+	MaxTextureSize = 4096;
+	MaxTextureLODBias = 0.0f;
+	DimAliasedLine[0] = 1.0f;
+	DimAliasedLine[1] = 1.0f;
+#else
 	if (AnisotropicFilterSupported)
 		MaxAnisotropy = GetInteger(GL.MAX_TEXTURE_MAX_ANISOTROPY);
 	MaxIndices = GetInteger(GL_MAX_ELEMENTS_INDICES);
@@ -91,6 +133,7 @@ void COpenGL3Driver::initFeatures()
 		MaxArrayTextureLayers = GetInteger(GL_MAX_ARRAY_TEXTURE_LAYERS);
 	GL.GetFloatv(GL_MAX_TEXTURE_LOD_BIAS, &MaxTextureLODBias);
 	GL.GetFloatv(GL_ALIASED_LINE_WIDTH_RANGE, DimAliasedLine);
+#endif
 	DimAliasedPoint[0] = 1.0f;
 	DimAliasedPoint[1] = 1.0f;
 }

@@ -126,6 +126,10 @@ jobs:
           make -j"$(nproc)"
           test -f src/library/libEGL.a
           test -f src/library/libGL.a
+          make install
+          test -f "$PS3DEV/ppu/include/EGL/egl.h"
+          test -f "$PS3DEV/ppu/lib/libEGL.a"
+          test -f "$PS3DEV/ppu/lib/libGL.a"
 
       - name: Build SDL2 PSL1GHT input backend
         run: |

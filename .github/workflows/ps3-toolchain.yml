@@ -202,6 +202,10 @@ jobs:
           cmake --build "$RUNNER_TEMP/luanti-ps3-configure" --target luanti --parallel 2
           mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
           cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage" --component Unspecified
+          git clone --depth 1 https://github.com/luanti-org/minetest_game.git "$RUNNER_TEMP/minetest_game"
+          mkdir -p "$RUNNER_TEMP/luanti-ps3-stage/games"
+          cp -a "$RUNNER_TEMP/minetest_game" "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game"
+          rm -rf "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game/.git"
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} \;
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} \;

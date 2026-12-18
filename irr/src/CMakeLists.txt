@@ -567,6 +567,7 @@ target_link_libraries(IrrlichtMt PRIVATE
 	"$<$<BOOL:${OPENGL_DIRECT_LINK}>:${OPENGL_LIBRARIES}>"
 	${EGL_LIBRARY}
 	$<$<BOOL:${PS3_TARGET}>:${RSXGL_GL_LIBRARY}>
+	$<$<BOOL:${PS3_TARGET}>:rsx;gcm_sys;net;io;sysutil;sysmodule;rt;lv2>
 
 	# incl. transitive SDL2 dependencies for static linking
 	"$<$<PLATFORM_ID:Android>:-landroid -llog -lGLESv2 -lGLESv1_CM -lOpenSLES>"

@@ -3,6 +3,7 @@ name: png_file_checks
 # Check whether all png files are in a valid format
 on:
   push:
+    branches: [master]
     paths:
       - '**.png'
       - '.github/workflows/**.yml'

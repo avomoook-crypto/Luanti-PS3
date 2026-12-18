@@ -40,6 +40,12 @@ The PS3 target needs a native Irrlicht device implementation, selected explicitl
 
 The renderer choice is a gating decision. Before enabling an OpenGL driver, verify that the chosen PS3 graphics layer implements the exact GL profile and entry points used by this Irrlicht fork. If it does not, a renderer adaptation is required; a successful compile of the device alone is not enough.
 
+## Initial build scaffold
+
+`cmake/toolchains/ps3dev.cmake` now selects the PPU compiler tools from a PS3DEV installation and restricts CMake's target-library/header search to the PPU SDK and PPU portlibs. It is only a cross-compiler configuration scaffold; it has not yet been exercised against a local PS3DEV installation and does not solve the engine's dependency or graphics requirements.
+
+The current PS3DEV setup guide recommends using its prebuilt environment or building it under Linux/Ubuntu WSL on Windows, then exporting `PS3DEV` and `PSL1GHT`. See https://github.com/ps3dev/ps3dev for the maintained environment instructions.
+
 ## Build and dependency work
 
 - Add a PS3 CMake platform/toolchain configuration and disable host-only targets (tests, docs, server executable where appropriate).

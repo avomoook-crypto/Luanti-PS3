@@ -255,5 +255,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Luanti-PS3-HEN-PKG
-          path: "$RUNNER_TEMP/Luanti-PS3.pkg"
+          path: ${{ runner.temp }}/Luanti-PS3.pkg
           if-no-files-found: error

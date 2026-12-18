@@ -243,7 +243,9 @@ jobs:
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
-          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          if [ ! -d "$RUNNER_TEMP/PSL1GHT-src/.git" ]; then
+            git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          fi
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" -j"$(nproc)"
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" install
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" -j"$(nproc)"

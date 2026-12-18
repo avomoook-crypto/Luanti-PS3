@@ -9,6 +9,10 @@ option(USE_SDL2_STATIC "Link with SDL2 static libraries" FALSE)
 option(USE_SDL3 "Use the SDL3 backend instead of SDL2" ${DEFAULT_SDL3})
 option(USE_SDL3_STATIC "Link with SDL3 static libraries" FALSE)
 
+if(PS3_TARGET)
+	set(USE_SDL2_STATIC TRUE CACHE BOOL "Link with PS3 SDL2 static library" FORCE)
+endif()
+
 
 # Compiler flags
 

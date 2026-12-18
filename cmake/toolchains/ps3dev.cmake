@@ -29,7 +29,7 @@ find_program(PS3_PPU_AR NAMES ppu-ar HINTS "${PS3DEV_ROOT}/ppu/bin")
 find_program(PS3_PPU_RANLIB NAMES ppu-ranlib HINTS "${PS3DEV_ROOT}/ppu/bin")
 
 foreach(tool PS3_PPU_CC PS3_PPU_CXX PS3_PPU_AR PS3_PPU_RANLIB)
-	if(NOT ${tool})
+	if(NOT DEFINED ${tool} OR "${${tool}}" MATCHES "-NOTFOUND$")
 		message(FATAL_ERROR "Missing ${tool}. Check that PS3DEV points to a complete ps3dev installation.")
 	endif()
 endforeach()

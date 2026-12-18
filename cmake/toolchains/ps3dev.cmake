@@ -53,8 +53,6 @@ set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX1
 # static archive order is correct for Luanti's final executable.
 set(CMAKE_EXE_LINKER_FLAGS_INIT
   "-L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib -Wl,--gc-sections")
-set(CMAKE_C_STANDARD_LIBRARIES_INIT
-  "-lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
   "-lstdc++ -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT

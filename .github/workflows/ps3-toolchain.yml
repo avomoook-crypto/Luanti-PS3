@@ -212,7 +212,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sqlite-src"
           unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP/sqlite-src"
           sqlite_dir="$(find "$RUNNER_TEMP/sqlite-src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          powerpc64-ps3-elf-gcc -O2 -pthread -DSQLITE_THREADSAFE=1 \
+          powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 \
             -I"$prefix/include" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
             -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
           mkdir -p "$prefix/include" "$prefix/lib"

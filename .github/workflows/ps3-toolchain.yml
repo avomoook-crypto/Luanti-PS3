@@ -61,7 +61,7 @@ jobs:
           export PSL1GHT="${PSL1GHT:-$PS3DEV}"
           export PYTHON=/usr/bin/python2
           autoreconf -fiv
-          ./configure --disable-samples
+          ./configure --host=powerpc64-ps3-elf --disable-samples
           make -j"$(nproc)"
           test -f src/library/libEGL.a
           test -f src/library/libGL.a

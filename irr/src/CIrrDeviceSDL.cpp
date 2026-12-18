@@ -417,7 +417,11 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 		}
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 		flags |= SDL_INIT_JOYSTICK;
+#ifdef _IRR_USE_SDL3_
 		flags |= SDL_INIT_GAMEPAD;
+#else
+		flags |= SDL_INIT_GAMECONTROLLER;
+#endif
 #endif
 
 #ifdef _IRR_USE_SDL3_

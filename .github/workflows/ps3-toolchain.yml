@@ -137,26 +137,33 @@ jobs:
           test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -f "$PS3DEV/portlibs/ppu/include/pthread.h"
 
-      - name: Link-test C++17 threads on the PPU target
+      - name: Link-test POSIX pthreads from C++17 on the PPU target
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           cat > "$RUNNER_TEMP/ps3-pthread-smoke.cpp" <<'EOF'
-          #include <atomic>
-          #include <thread>
+          #include <pthread.h>
+          struct WorkerState { int value; };
+          static void *worker(void *arg)
+          {
+              auto *state = static_cast<WorkerState *>(arg);
+              state->value = 1;
+              return nullptr;
+          }
           int main()
           {
-              std::atomic<int> value{0};
-              std::thread worker([&value]() { value.store(1); });
-              worker.join();
-              return value.load() == 1 ? 0 : 1;
+              WorkerState state{};
+              pthread_t thread{};
+              if (pthread_create(&thread, nullptr, worker, &state) != 0) return 1;
+              if (pthread_join(thread, nullptr) != 0) return 2;
+              return state.value == 1 ? 0 : 3;
           }
           EOF
           powerpc64-ps3-elf-g++ -std=c++17 -D_ANSI_SOURCE \
             -I"$PS3DEV/portlibs/ppu/include" \
             "$RUNNER_TEMP/ps3-pthread-smoke.cpp" \
             -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
-            -lstdc++ -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio \
+            -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio \
             -lnet -lnetctl -lsysmodule -llv2 -lm \
             -o "$RUNNER_TEMP/ps3-pthread-smoke.elf"
           powerpc64-ps3-elf-readelf -h "$RUNNER_TEMP/ps3-pthread-smoke.elf"

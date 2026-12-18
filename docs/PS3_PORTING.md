@@ -17,6 +17,16 @@ The current Irrlicht device path is SDL-only:
 
 Consequently, disabling SDL alone cannot produce a usable client: there would be no device to create a display/context or deliver input events.
 
+## External PS3 graphics/input candidates audited
+
+Two existing projects are relevant, but neither is yet proven to run this Luanti client unchanged:
+
+- `sergiou87/SDL2_PSL1GHT` contains SDL 2.0.13 and a configure script enabling its PSL1GHT video backend. This is close enough to Luanti's SDL2 minimum version (2.0.10) to justify a compatibility experiment. Its README does not establish that it supplies the OpenGL context behavior Irrlicht expects, so that must be tested before adopting it.
+- `HACKERCHANNEL/PSL1GHT` documents DualShock 3 support, filesystem access, and Berkeley sockets. Its README notes incomplete hostname lookup support, which may affect connecting to servers by hostname.
+- `gzorin/RSXGL` advertises an OpenGL 3.1 implementation, but its STATUS file lists missing GLSL 1.40 support and other incomplete GL features. Luanti prefers its OpenGL 3+ driver but can fall back to legacy OpenGL or GLES2. Do not assume RSXGL is compatible until Luanti's shader and texture paths are checked against its actual implementation.
+
+The lowest-risk experiment is to build a tiny SDL2_PSL1GHT + graphics-context smoke test with the PS3 toolchain first. If that cannot create a context usable by Irrlicht, the project will need a dedicated device/context path instead.
+
 ## Port architecture
 
 The PS3 target needs a native Irrlicht device implementation, selected explicitly by the device factory. It should initially derive from `CIrrDeviceStub` and provide:

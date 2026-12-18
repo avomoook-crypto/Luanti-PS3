@@ -158,6 +158,24 @@ jobs:
             -DENABLE_LUAJIT=OFF -DENABLE_SYSTEM_GMP=OFF -DENABLE_SYSTEM_JSONCPP=OFF \
             -DENABLE_OPENGL=OFF -DENABLE_OPENGL3=ON -DUSE_SDL2_STATIC=ON
 
+      - name: Build the complete Luanti PS3 client
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/luanti-ps3-configure" --target luanti --parallel 2
+          mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
+          cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage"
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} ;
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} ;
+
+      - name: Upload complete PS3 client build
+        uses: actions/upload-artifact@v4
+        with:
+          name: luanti-ps3-client-build
+          path: |
+            ${{ runner.temp }}/luanti-ps3-stage
+          if-no-files-found: error
+
       - name: Compile PS3 Irrlicht EGL, device and renderer objects
         run: |
           set -euo pipefail

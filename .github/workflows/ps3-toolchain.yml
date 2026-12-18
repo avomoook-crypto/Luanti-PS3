@@ -216,7 +216,8 @@ jobs:
             -I"$prefix/include" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
             -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
           mkdir -p "$prefix/include" "$prefix/lib"
-          powerpc64-ps3-elf-ar rcs "$prefix/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          powerpc64-ps3-elf-gcc-ar rcs "$prefix/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          powerpc64-ps3-elf-gcc-ranlib "$prefix/lib/libsqlite3.a"
           cp "$sqlite_dir/sqlite3.h" "$sqlite_dir/sqlite3ext.h" "$prefix/include/"
 
           git clone --depth 1 --branch v1.11.4 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"

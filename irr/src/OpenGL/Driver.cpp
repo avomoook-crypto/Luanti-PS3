@@ -370,6 +370,47 @@ void COpenGL3DriverBase::loadShaderData(const io::path &vertexShaderName, const 
 		fsFile->read(*fragmentShaderData, size);
 		(*fragmentShaderData)[size] = 0;
 	}
+#ifdef _IRR_PS3_PLATFORM_
+	// The built-in Irrlicht shaders are authored for GLSL ES 1.00. RSXGL
+	// exposes desktop GLSL 1.30, so translate the small ES 1.00 syntax subset
+	// used by these built-in materials before compiling them.
+	auto translateES100 = [](c8 **shaderData, bool vertexShader) {
+		if (!shaderData || !*shaderData)
+			return;
+		std::string source(*shaderData);
+		auto replaceAll = [&source](const std::string &from, const std::string &to) {
+			std::size_t pos = 0;
+			while ((pos = source.find(from, pos)) != std::string::npos) {
+				source.replace(pos, from.size(), to);
+				pos += to.size();
+			}
+		};
+		replaceAll("#version 100", "#version 130");
+		replaceAll("precision mediump float;", "");
+		replaceAll("precision highp float;", "");
+		replaceAll("precision lowp float;", "");
+		replaceAll("lowp ", "");
+		replaceAll("mediump ", "");
+		replaceAll("highp ", "");
+		replaceAll("texture2D(", "texture(");
+		if (vertexShader) {
+			replaceAll("attribute ", "in ");
+			replaceAll("varying ", "out ");
+		} else {
+			replaceAll("varying ", "in ");
+			replaceAll("gl_FragColor", "outFragColor");
+			const std::size_t versionEnd = source.find('\\n');
+			if (versionEnd != std::string::npos)
+				source.insert(versionEnd + 1, "out vec4 outFragColor;\\n");
+		}
+		delete[] *shaderData;
+		*shaderData = new c8[source.size() + 1];
+		memcpy(*shaderData, source.c_str(), source.size() + 1);
+	};
+	translateES100(vertexShaderData, true);
+	translateES100(fragmentShaderData, false);
+#endif
+
 	{
 		auto tmp = std::string("Loaded ") + std::to_string(size) + " bytes for fragment shader " + fragmentShaderName.c_str();
 		os::Printer::log(tmp.c_str(), ELL_INFORMATION);

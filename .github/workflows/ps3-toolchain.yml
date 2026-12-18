@@ -11,6 +11,9 @@ on:
       - "tests/ps3-toolchain-smoke.cpp"
       - "irr/src/CEGLManager.cpp"
       - "irr/src/CEGLManager.h"
+      - "irr/src/CIrrDeviceSDL.cpp"
+      - "irr/src/CIrrDeviceSDL.h"
+      - "irr/src/OpenGL3/DriverGL3.cpp"
       - "irr/src/CMakeLists.txt"
       - "irr/include/IContextManager.h"
 
@@ -102,7 +105,7 @@ jobs:
           printf "deb http://security.debian.org bullseye-security main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
           apt-get update
           wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
-          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf nvidia-cg-toolkit xxd rsync
+          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync
           echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"
           test -x "${PS3DEV:-/usr/local/ps3dev}/ppu/bin/powerpc64-ps3-elf-g++"
 
@@ -111,6 +114,8 @@ jobs:
           set -euo pipefail
           git clone --depth 1 https://github.com/gzorin/RSXGL.git "$RUNNER_TEMP/RSXGL"
           cd "$RUNNER_TEMP/RSXGL"
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export PSL1GHT="${PSL1GHT:-$PS3DEV}"
           export PYTHON=/usr/bin/python2
           autoreconf -fiv
           ./configure --disable-samples

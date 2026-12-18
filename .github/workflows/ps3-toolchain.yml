@@ -42,10 +42,10 @@ jobs:
 
           # Release archives can change their internal directory layout.
           # Locate the installed compiler instead of assuming fixed paths.
-          ppu_gcc="$(find "$RUNNER_TEMP/ps3dev" -name ppu-gcc -type f -print -quit)"
-          ppu_gxx="$(find "$RUNNER_TEMP/ps3dev" -name ppu-g++ -type f -print -quit)"
+          ppu_gcc="$(find "$RUNNER_TEMP/ps3dev" -name powerpc64-ps3-elf-gcc -type f -print -quit)"
+          ppu_gxx="$(find "$RUNNER_TEMP/ps3dev" -name powerpc64-ps3-elf-g++ -type f -print -quit)"
           if [ -z "$ppu_gcc" ] || [ -z "$ppu_gxx" ]; then
-            echo "Could not locate ppu-gcc and ppu-g++ in the extracted toolchain." >&2
+            echo "Could not locate powerpc64-ps3-elf-gcc and powerpc64-ps3-elf-g++ in the extracted toolchain." >&2
             echo "Compiler-like files found:" >&2
             find "$RUNNER_TEMP/ps3dev" -type f \( -name '*gcc*' -o -name '*g++*' \) -print | head -80 >&2 || true
             echo "Top-level extracted directories:" >&2

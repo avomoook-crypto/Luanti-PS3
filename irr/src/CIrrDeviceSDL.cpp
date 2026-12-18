@@ -410,14 +410,11 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 #ifndef _IRR_USE_SDL3_
 		flags |= SDL_INIT_TIMER;
 #endif
-		if (CreationParams.DriverType != video::EDT_NULL
+		if (CreationParams.DriverType != video::EDT_NULL) {
 #ifndef _IRR_PS3_PLATFORM_
-			)
 			flags |= SDL_INIT_VIDEO;
-#else
-			)
-			flags |= 0; // PS3 uses RSXGL/EGL directly; SDL is input/events only.
 #endif
+		}
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 		flags |= SDL_INIT_JOYSTICK;
 		flags |= SDL_INIT_GAMEPAD;
@@ -1450,7 +1447,11 @@ bool CIrrDeviceSDL::isWindowActive() const
 //! returns if window has focus.
 bool CIrrDeviceSDL::isWindowFocused() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+#endif
 }
 
 //! returns if window is minimized.

@@ -253,6 +253,9 @@ jobs:
           mv -f "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg" "$RUNNER_TEMP/Luanti-PS3.pkg"
           test -s "$RUNNER_TEMP/Luanti-PS3.pkg"
           file "$RUNNER_TEMP/Luanti-PS3.pkg"
+          "$PS3DEV/bin/pkg" -l "$RUNNER_TEMP/Luanti-PS3.pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "USRDIR/EBOOT.BIN" "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "PARAM.SFO" "$RUNNER_TEMP/luanti-pkg-list.txt"
           ls -lh "$RUNNER_TEMP/Luanti-PS3.pkg"
 
       - name: Upload PS3HEN package candidate

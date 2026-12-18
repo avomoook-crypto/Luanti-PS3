@@ -42,8 +42,8 @@ jobs:
         run: |
           set -euo pipefail
           unset HOST PREFIX AR AS CXXFILT LD NM OBJCOPY OBJDUMP RANLIB READELF STRINGS STRIP GCC CPP CXX CC ACLOCAL_PATH PKG_CONFIG_LIBDIR
-          printf "deb http://archive.debian.org/debian bullseye main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
-          printf "deb http://archive.debian.org/debian bullseye-updates main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://archive.debian.org/debian bullseye main non-free\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://archive.debian.org/debian bullseye-updates main non-free\n" >> /etc/apt/sources.list.d/bullseye.list
           # Do not add the retired Bullseye security mirror: its libssl1.1 package URL returns 404.
           # Bullseye main/updates still provide the dependency needed by nvidia-cg-toolkit.
           apt-get update -o Acquire::Check-Valid-Until=false

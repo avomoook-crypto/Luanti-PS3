@@ -1,0 +1,74 @@
+name: Prepare Luanti PS3 fSELF backup candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Completed Luanti build run ID containing luanti-ps3-client-build"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  make-fself-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v4
+
+      - name: Download the completed Luanti ELF artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: luanti-ps3-client-build
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: luanti-ps3-client-build
+
+      - name: Locate and inspect the PS3 ELF
+        id: elf
+        shell: bash
+        run: |
+          set -euo pipefail
+          ELF="$(find luanti-ps3-client-build -type f -name luanti -print -quit)"
+          test -n "$ELF"
+          file "$ELF" | tee elf-file-type.txt
+          readelf -h "$ELF" | tee elf-header.txt
+          readelf -l "$ELF" | tee elf-program-headers.txt
+          readelf -S "$ELF" | tee elf-sections.txt
+          echo "elf_path=$ELF" >> "$GITHUB_OUTPUT"
+
+      - name: Build separate APP-type fSELF candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          python3 tools/build_fself_app.py \
+            "${{ steps.elf.outputs.elf_path }}" \
+            output/EBOOT.APP-FSELF.BIN
+          sha256sum output/EBOOT.APP-FSELF.BIN | tee output/candidate-sha256.txt
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          p = Path("output/EBOOT.APP-FSELF.BIN")
+          b = p.read_bytes()
+          assert b[:4] == bytes.fromhex("53434500"), "not an SCE SELF"
+          assert struct.unpack_from(">H", b, 8)[0] == 0x8000, "unexpected key revision"
+          app_type = struct.unpack_from(">I", b, 0x70 + 12)[0]
+          assert app_type == 4, f"expected APP type 4, got {app_type}"
+          print(f"Header checks passed; AppInfo type={app_type}; size={len(b)}")
+          PY
+
+      - name: Upload experimental fSELF candidate and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luanti-PS3-fSELF-backup-candidate
+          path: |
+            output/
+            elf-file-type.txt
+            elf-header.txt
+            elf-program-headers.txt
+            elf-sections.txt
+          if-no-files-found: error

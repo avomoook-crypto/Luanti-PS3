@@ -38,10 +38,10 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/ps3dev"
           curl --fail --location "$asset_url" | tar -xz -C "$RUNNER_TEMP/ps3dev"
-          echo "PS3DEV=$RUNNER_TEMP/ps3dev/ps3dev" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/ps3dev/ps3dev/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/ps3dev/ppu/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/ps3dev/spu/bin" >> "$GITHUB_PATH"
+          echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
 
       - name: Verify PPU compiler
         run: |

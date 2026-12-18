@@ -14,6 +14,10 @@ on:
       - "irr/src/CIrrDeviceSDL.cpp"
       - "irr/src/CIrrDeviceSDL.h"
       - "irr/src/OpenGL3/DriverGL3.cpp"
+      - "irr/src/OpenGL/Driver.cpp"
+      - "irr/src/OpenGL/MaterialRenderer.cpp"
+      - "src/client/shader.cpp"
+      - "CMakeLists.txt"
       - "irr/src/CMakeLists.txt"
       - "irr/include/IContextManager.h"
 
@@ -146,7 +150,9 @@ jobs:
           powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CEGLManager.cpp" -o "$RUNNER_TEMP/ps3-ceglmanager.o"
           powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CIrrDeviceSDL.cpp" -o "$RUNNER_TEMP/ps3-cirrdevice.o"
           powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL3/DriverGL3.cpp" -o "$RUNNER_TEMP/ps3-drivergl3.o"
-          for object in "$RUNNER_TEMP/ps3-ceglmanager.o" "$RUNNER_TEMP/ps3-cirrdevice.o" "$RUNNER_TEMP/ps3-drivergl3.o"; do
+          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL/Driver.cpp" -o "$RUNNER_TEMP/ps3-gl-driver.o"
+          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL/MaterialRenderer.cpp" -o "$RUNNER_TEMP/ps3-gl-material.o"
+          for object in "$RUNNER_TEMP/ps3-ceglmanager.o" "$RUNNER_TEMP/ps3-cirrdevice.o" "$RUNNER_TEMP/ps3-drivergl3.o" "$RUNNER_TEMP/ps3-gl-driver.o" "$RUNNER_TEMP/ps3-gl-material.o"; do
             file "$object"
             powerpc64-ps3-elf-readelf -h "$object"
           done
@@ -159,4 +165,6 @@ jobs:
             ${{ runner.temp }}/ps3-ceglmanager.o
             ${{ runner.temp }}/ps3-cirrdevice.o
             ${{ runner.temp }}/ps3-drivergl3.o
+            ${{ runner.temp }}/ps3-gl-driver.o
+            ${{ runner.temp }}/ps3-gl-material.o
           if-no-files-found: error

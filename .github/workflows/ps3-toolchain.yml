@@ -9,6 +9,10 @@ on:
       - ".github/workflows/ps3-toolchain.yml"
       - "cmake/toolchains/ps3dev.cmake"
       - "tests/ps3-toolchain-smoke.cpp"
+      - "irr/src/CEGLManager.cpp"
+      - "irr/src/CEGLManager.h"
+      - "irr/src/CMakeLists.txt"
+      - "irr/include/IContextManager.h"
 
 permissions:
   contents: read
@@ -80,4 +84,58 @@ jobs:
         with:
           name: ps3-ppu-toolchain-smoke-test
           path: ps3-toolchain-smoke.o
+          if-no-files-found: error
+
+  rsxgl-egl-integration-compile:
+    runs-on: ubuntu-latest
+    container: scummvm/dockerized-toolchains:ps3
+    steps:
+      - name: Check out Luanti
+        uses: actions/checkout@v4
+
+      - name: Install RSXGL build prerequisites
+        run: |
+          set -euo pipefail
+          unset HOST PREFIX AR AS CXXFILT LD NM OBJCOPY OBJDUMP RANLIB READELF STRINGS STRIP GCC CPP CXX CC ACLOCAL_PATH PKG_CONFIG_LIBDIR
+          printf "deb http://deb.debian.org/debian bullseye main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://deb.debian.org/debian bullseye-updates main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://security.debian.org bullseye-security main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          apt-get update
+          wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
+          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf nvidia-cg-toolkit xxd rsync
+          echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"
+          test -x "${PS3DEV:-/usr/local/ps3dev}/ppu/bin/powerpc64-ps3-elf-g++"
+
+      - name: Build RSXGL against current PSL1GHT toolchain
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/gzorin/RSXGL.git "$RUNNER_TEMP/RSXGL"
+          cd "$RUNNER_TEMP/RSXGL"
+          export PYTHON=/usr/bin/python2
+          autoreconf -fiv
+          ./configure --disable-samples
+          make -j"$(nproc)"
+          test -f src/library/libEGL.a
+          test -f src/library/libGL.a
+
+      - name: Compile Irrlicht's PS3 EGL manager
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          powerpc64-ps3-elf-g++ -std=c++17 -Wall -Wextra \
+            -D_IRR_COMPILE_WITH_EGL_MANAGER_ -D_IRR_PS3_PLATFORM_ -D_IRR_POSIX_API_ \
+            -I"$GITHUB_WORKSPACE/irr/include" \
+            -I"$GITHUB_WORKSPACE/irr/src" \
+            -I"$RUNNER_TEMP/RSXGL/include" \
+            -I"$PS3DEV/ppu/include" \
+            -c "$GITHUB_WORKSPACE/irr/src/CEGLManager.cpp" \
+            -o "$RUNNER_TEMP/ps3-ceglmanager.o"
+          file "$RUNNER_TEMP/ps3-ceglmanager.o"
+          powerpc64-ps3-elf-readelf -h "$RUNNER_TEMP/ps3-ceglmanager.o"
+
+      - name: Upload EGL integration compile object
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps3-rsxgl-egl-manager-compile-test
+          path: "$RUNNER_TEMP/ps3-ceglmanager.o"
           if-no-files-found: error

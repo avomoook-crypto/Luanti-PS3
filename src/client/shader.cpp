@@ -404,6 +404,10 @@ public:
 			// with an extension, but to practically use them you need 3.0.
 			return m_have_glsl3;
 		}
+#ifdef _IRR_PS3_PLATFORM_
+		if (driver->getDriverType() == video::EDT_OPENGL3)
+			return false; // RSXGL does not implement texture arrays.
+#endif
 		return m_fully_programmable;
 	}
 

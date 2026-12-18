@@ -180,8 +180,11 @@ endif()
 if(EMSCRIPTEN OR PS3_TARGET)
 	find_path(EGL_INCLUDE_DIR EGL/egl.h)
 	find_library(EGL_LIBRARY NAMES EGL)
-	if(PS3_TARGET AND (NOT EGL_INCLUDE_DIR OR NOT EGL_LIBRARY))
-		message(FATAL_ERROR "PS3 EGL headers/library not found. Build and install RSXGL into the PS3DEV PPU prefix first.")
+	if(PS3_TARGET)
+		find_library(RSXGL_GL_LIBRARY NAMES GL)
+		if(NOT EGL_INCLUDE_DIR OR NOT EGL_LIBRARY OR NOT RSXGL_GL_LIBRARY)
+			message(FATAL_ERROR "PS3 RSXGL EGL/GL headers and libraries not found. Build and install RSXGL into the PS3DEV PPU prefix first.")
+		endif()
 	endif()
 endif()
 
@@ -547,6 +550,7 @@ target_link_libraries(IrrlichtMt PRIVATE
 
 	"$<$<BOOL:${OPENGL_DIRECT_LINK}>:${OPENGL_LIBRARIES}>"
 	${EGL_LIBRARY}
+	$<$<BOOL:${PS3_TARGET}>:${RSXGL_GL_LIBRARY}>
 
 	# incl. transitive SDL2 dependencies for static linking
 	"$<$<PLATFORM_ID:Android>:-landroid -llog -lGLESv2 -lGLESv1_CM -lOpenSLES>"

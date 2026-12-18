@@ -193,14 +193,15 @@ jobs:
             -DENABLE_POSTGRESQL=OFF -DENABLE_LEVELDB=OFF -DENABLE_REDIS=OFF \
             -DENABLE_SPATIAL=OFF -DENABLE_OPENSSL=OFF -DENABLE_CURSES=OFF \
             -DENABLE_LUAJIT=OFF -DENABLE_SYSTEM_GMP=OFF -DENABLE_SYSTEM_JSONCPP=OFF \
-            -DENABLE_OPENGL=OFF -DENABLE_OPENGL3=ON -DUSE_SDL2_STATIC=ON
+            -DENABLE_OPENGL=OFF -DENABLE_OPENGL3=ON -DUSE_SDL2_STATIC=ON \
+            -DRUN_IN_PLACE=ON -DCUSTOM_BINDIR=. -DCUSTOM_SHAREDIR=.
 
       - name: Build the complete Luanti PS3 client
         run: |
           set -euo pipefail
           cmake --build "$RUNNER_TEMP/luanti-ps3-configure" --target luanti --parallel 2
           mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
-          cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage"
+          cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage" --component Unspecified
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} ;
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} ;
@@ -211,6 +212,33 @@ jobs:
           name: luanti-ps3-client-build
           path: |
             ${{ runner.temp }}/luanti-ps3-stage
+          if-no-files-found: error
+
+      - name: Package Luanti as a PS3 homebrew PKG
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          CONTENTID="UP0001-LUAN00001_00-0000000000000000"
+          APPID="LUAN00001"
+          stage="$RUNNER_TEMP/luanti-ps3-stage"
+          pkgroot="$RUNNER_TEMP/luanti-ps3-pkg"
+          mkdir -p "$pkgroot/USRDIR"
+          test -x "$stage/luanti"
+          cp -a "$stage/." "$pkgroot/USRDIR/"
+          "$PS3DEV/bin/make_self_npdrm" "$stage/luanti" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
+          "$PS3DEV/bin/sfo" --title "Luanti" --appid "$APPID" -f "$PS3DEV/bin/sfo.xml" "$pkgroot/PARAM.SFO"
+          cp "$PS3DEV/bin/ICON0.PNG" "$pkgroot/ICON0.PNG"
+          "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg"
+          "$PS3DEV/bin/package_finalize" "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg"
+          test -s "$RUNNER_TEMP/Luanti-PS3.pkg"
+          file "$RUNNER_TEMP/Luanti-PS3.pkg"
+          ls -lh "$RUNNER_TEMP/Luanti-PS3.pkg"
+
+      - name: Upload PS3HEN package candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: Luanti-PS3-HEN-PKG
+          path: "$RUNNER_TEMP/Luanti-PS3.pkg"
           if-no-files-found: error
 
       - name: Compile PS3 Irrlicht EGL, device and renderer objects

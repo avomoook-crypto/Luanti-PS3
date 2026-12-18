@@ -109,7 +109,7 @@ jobs:
           printf "deb http://security.debian.org bullseye-security main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
           apt-get update
           wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
-          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync
+          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync libgmp-dev libssl-dev zlib1g-dev
           echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"
           test -x "${PS3DEV:-/usr/local/ps3dev}/ppu/bin/powerpc64-ps3-elf-g++"
 
@@ -217,6 +217,21 @@ jobs:
           path: |
             ${{ runner.temp }}/luanti-ps3-stage
           if-no-files-found: error
+
+      - name: Build the PSL1GHT SELF and PKG host tools
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" -j"$(nproc)"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" install
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" -j"$(nproc)"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" install
+          for tool in make_self_npdrm package_finalize sfo pkg; do
+            test -x "$PS3DEV/bin/$tool"
+          done
+          test -f "$PS3DEV/bin/sfo.xml"
+          test -f "$PS3DEV/bin/ICON0.PNG"
 
       - name: Package Luanti as a PS3 homebrew PKG
         run: |

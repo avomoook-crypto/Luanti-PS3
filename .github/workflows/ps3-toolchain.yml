@@ -163,8 +163,7 @@ jobs:
             -I"$PS3DEV/portlibs/ppu/include" \
             "$RUNNER_TEMP/ps3-pthread-smoke.cpp" \
             -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
-            -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio \
-            -lnet -lnetctl -lsysmodule -llv2 -lm \
+            -lpthread -llv2 \
             -o "$RUNNER_TEMP/ps3-pthread-smoke.elf"
           powerpc64-ps3-elf-readelf -h "$RUNNER_TEMP/ps3-pthread-smoke.elf"
 

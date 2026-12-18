@@ -200,6 +200,7 @@ jobs:
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export PSL1GHT="$PS3DEV"
           prefix="$PS3DEV/portlibs/ppu"
           toolchain="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake"
 
@@ -238,6 +239,7 @@ jobs:
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export PSL1GHT="$PS3DEV"
           export PKG_CONFIG_LIBDIR="$PS3DEV/portlibs/ppu/lib/pkgconfig:$PS3DEV/ppu/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \

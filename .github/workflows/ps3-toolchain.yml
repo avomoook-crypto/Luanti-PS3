@@ -42,11 +42,11 @@ jobs:
         run: |
           set -euo pipefail
           unset HOST PREFIX AR AS CXXFILT LD NM OBJCOPY OBJDUMP RANLIB READELF STRINGS STRIP GCC CPP CXX CC ACLOCAL_PATH PKG_CONFIG_LIBDIR
-          printf "deb http://deb.debian.org/debian bullseye main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
-          printf "deb http://deb.debian.org/debian bullseye-updates main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://archive.debian.org/debian bullseye main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
+          printf "deb http://archive.debian.org/debian bullseye-updates main non-free\\n" >> /etc/apt/sources.list.d/bullseye.list
           # Do not add the retired Bullseye security mirror: its libssl1.1 package URL returns 404.
           # Bullseye main/updates still provide the dependency needed by nvidia-cg-toolkit.
-          apt-get update
+          apt-get update -o Acquire::Check-Valid-Until=false
           wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
           apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync libgmp-dev libssl-dev zlib1g-dev unzip
           echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"

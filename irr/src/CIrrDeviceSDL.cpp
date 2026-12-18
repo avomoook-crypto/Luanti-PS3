@@ -1510,9 +1510,6 @@ bool CIrrDeviceSDL::isWindowActive() const
 #ifdef _IRR_PS3_PLATFORM_
 	return true;
 #endif
-#ifdef _IRR_PS3_PLATFORM_
-	return true;
-#endif
 #ifdef _IRR_EMSCRIPTEN_PLATFORM_
 	// Hidden test only does something in some browsers (when tab in background or window is minimized)
 	// In other browsers code automatically doesn't seem to be called anymore.

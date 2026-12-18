@@ -399,9 +399,9 @@ void COpenGL3DriverBase::loadShaderData(const io::path &vertexShaderName, const 
 		} else {
 			replaceAll("varying ", "in ");
 			replaceAll("gl_FragColor", "outFragColor");
-			const std::size_t versionEnd = source.find('\\n');
+			const std::size_t versionEnd = source.find('\n');
 			if (versionEnd != std::string::npos)
-				source.insert(versionEnd + 1, "out vec4 outFragColor;\\n");
+				source.insert(versionEnd + 1, "out vec4 outFragColor;\n");
 		}
 		delete[] *shaderData;
 		*shaderData = new c8[source.size() + 1];

@@ -1,4 +1,4 @@
-name: Build Luanti PS3 client and PKG
+name: Experimental Luanti PS3 client and PKG build
 
 on:
   workflow_dispatch:

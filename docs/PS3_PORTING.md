@@ -42,7 +42,7 @@ The renderer choice remains the primary blocker. SDL2_PSL1GHT provides an RSX-ba
 
 ## Initial build scaffold
 
-`cmake/toolchains/ps3dev.cmake` now selects the PPU compiler tools from a PS3DEV installation and restricts CMake's target-library/header search to the PPU SDK and PPU portlibs. GitHub Actions has successfully verified the PPU compiler, compiled the C++17 smoke object, and configured/built a CMake object target with this toolchain (run: https://github.com/avomoook-crypto/Luanti-PS3/actions/runs/50314189503). This validates the compiler/toolchain discovery only; it does not build Luanti or solve its dependency and graphics requirements.
+`cmake/toolchains/ps3dev.cmake` selects the PPU compiler tools from a PS3DEV installation and restricts CMake's target-library/header search to the PPU SDK and PPU portlibs. GitHub Actions has successfully verified the PPU compiler, compiled the C++17 smoke object, and configured/built a CMake object target with this toolchain (run: https://github.com/avomoook-crypto/Luanti-PS3/actions/runs/50314189503). A PS3-gated EGL path has now also been added to `CEGLManager`: default-display initialization, desktop OpenGL EGL config selection, and desktop-vs-GLES API binding. A new CI job builds RSXGL and cross-compiles that manager against its EGL headers. This is still only graphics-context infrastructure; it does not yet create a PS3 Irrlicht device or render a Luanti frame.
 
 The current PS3DEV setup guide recommends using its prebuilt environment or building it under Linux/Ubuntu WSL on Windows, then exporting `PS3DEV` and `PSL1GHT`. See https://github.com/ps3dev/ps3dev for the maintained environment instructions.
 
@@ -70,4 +70,4 @@ Profile frame time and memory on real PS3 hardware; then tune view distance, tex
 
 ## Current status
 
-The PS3 compiler/CMake smoke test passes in GitHub Actions. The source audit has also ruled out treating SDL2_PSL1GHT's 2D renderer as a drop-in OpenGL backend. No Luanti client, PS3 device/3D renderer, dependency set, EBOOT, or installable PKG has been created or tested yet.
+The PS3 compiler/CMake smoke test passes in GitHub Actions. The RSXGL/EGL manager compile test has been added and is pending. SDL2_PSL1GHT's 2D renderer is not a drop-in OpenGL backend, and the current Irrlicht OpenGL3 driver still rejects RSXGL's 3.1 core profile. No Luanti client, PS3 device/3D renderer, dependency set, EBOOT, or installable PKG has been created or tested yet.

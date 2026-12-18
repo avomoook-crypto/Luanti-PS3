@@ -128,13 +128,18 @@ public:
 		CCursorControl(CIrrDeviceSDL *dev) :
 				Device(dev), IsVisible(true)
 		{
+#ifndef _IRR_PS3_PLATFORM_
 			initCursors();
+#endif
 		}
 
 		//! Changes the visible state of the mouse cursor.
 		void setVisible(bool visible) override
 		{
 			IsVisible = visible;
+#ifdef _IRR_PS3_PLATFORM_
+			return;
+#endif
 #ifdef _IRR_USE_SDL3_
 			if (visible)
 				SDL_ShowCursor();
@@ -176,9 +181,10 @@ public:
 			// On Android, this somehow results in a camera jump when enabling
 			// relative mouse mode and it isn't supported anyway.
 			// For Emscripten, browsers don't allow moving the pointer at all.
-			SDL_WarpMouseInWindow(Device->Window,
-					static_cast<int>(x / Device->ScaleX),
-					static_cast<int>(y / Device->ScaleY));
+			if (Device->Window)
+				SDL_WarpMouseInWindow(Device->Window,
+						static_cast<int>(x / Device->ScaleX),
+						static_cast<int>(y / Device->ScaleY));
 #endif
 #ifdef _IRR_USE_SDL3_
 			if (SDL_GetWindowRelativeMouseMode(Device->Window)) {
@@ -238,7 +244,8 @@ public:
 				if (iconId > Cursors.size() || !Cursors[iconId])
 					return;
 			}
-			SDL_SetCursor(Cursors[iconId].get());
+			if (Device->Window)
+				SDL_SetCursor(Cursors[iconId].get());
 		}
 
 		gui::ECURSOR_ICON getActiveIcon() const override

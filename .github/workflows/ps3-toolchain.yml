@@ -203,7 +203,8 @@ jobs:
           cmake -S "$RUNNER_TEMP/zstd/build/cmake" -B "$RUNNER_TEMP/zstd-build" \
             -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
             -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_SHARED=OFF \
-            -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_TESTS=OFF
+            -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_TESTS=OFF \
+            -DZSTD_MULTITHREAD_SUPPORT=OFF
           cmake --build "$RUNNER_TEMP/zstd-build" --parallel 2
           cmake --install "$RUNNER_TEMP/zstd-build"
 

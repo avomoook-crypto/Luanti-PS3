@@ -213,7 +213,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sqlite-src"
           unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP/sqlite-src"
           sqlite_dir="$(find "$RUNNER_TEMP/sqlite-src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          # The PS3 SDK has no ioctl header. SQLite's Unix VFS includes it,
+          # but its ioctl syscall path is only enabled for Linux batch writes.
+          mkdir -p "$prefix/include/sys"
+          cat > "$prefix/include/sys/ioctl.h" <<'EOF'
+          #ifndef LUANTI_PS3_SYS_IOCTL_H
+          #define LUANTI_PS3_SYS_IOCTL_H
+          /* No ioctl API is used by SQLite's PS3 Unix-VFS build. */
+          #endif
+          EOF
+          # Pre-include PTE's pthread header before Newlib time/sys headers so
+          # its POSIX types are selected consistently for this translation unit.
           powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 \
+            -include "$prefix/include/pthread.h" \
             -I"$prefix/include" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
             -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
           mkdir -p "$prefix/include" "$prefix/lib"

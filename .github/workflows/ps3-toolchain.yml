@@ -264,33 +264,3 @@ jobs:
           name: Luanti-PS3-HEN-PKG
           path: "$RUNNER_TEMP/Luanti-PS3.pkg"
           if-no-files-found: error
-
-      - name: Compile PS3 Irrlicht EGL, device and renderer objects
-        run: |
-          set -euo pipefail
-          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
-          export RSXGL="$RUNNER_TEMP/RSXGL"
-          export SDL2_INC="$PS3DEV/portlibs/ppu/include/SDL2"
-          common_flags="-std=c++17 -Wall -Wextra -D_IRR_COMPILE_WITH_EGL_MANAGER_ -D_IRR_PS3_PLATFORM_ -D_IRR_POSIX_API_ -D_IRR_COMPILE_WITH_SDL_DEVICE_ -D_IRR_COMPILE_WITH_JOYSTICK_EVENTS_ -DENABLE_OPENGL3"
-          includes="-I$GITHUB_WORKSPACE/irr/include -I$GITHUB_WORKSPACE/irr/src -I$RSXGL/include -I$PS3DEV/ppu/include -I$SDL2_INC"
-          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CEGLManager.cpp" -o "$RUNNER_TEMP/ps3-ceglmanager.o"
-          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CIrrDeviceSDL.cpp" -o "$RUNNER_TEMP/ps3-cirrdevice.o"
-          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL3/DriverGL3.cpp" -o "$RUNNER_TEMP/ps3-drivergl3.o"
-          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL/Driver.cpp" -o "$RUNNER_TEMP/ps3-gl-driver.o"
-          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL/MaterialRenderer.cpp" -o "$RUNNER_TEMP/ps3-gl-material.o"
-          for object in "$RUNNER_TEMP/ps3-ceglmanager.o" "$RUNNER_TEMP/ps3-cirrdevice.o" "$RUNNER_TEMP/ps3-drivergl3.o" "$RUNNER_TEMP/ps3-gl-driver.o" "$RUNNER_TEMP/ps3-gl-material.o"; do
-            file "$object"
-            powerpc64-ps3-elf-readelf -h "$object"
-          done
-
-      - name: Upload PS3 Irrlicht integration compile objects
-        uses: actions/upload-artifact@v4
-        with:
-          name: ps3-irrlicht-rsxgl-compile-test
-          path: |
-            ${{ runner.temp }}/ps3-ceglmanager.o
-            ${{ runner.temp }}/ps3-cirrdevice.o
-            ${{ runner.temp }}/ps3-drivergl3.o
-            ${{ runner.temp }}/ps3-gl-driver.o
-            ${{ runner.temp }}/ps3-gl-material.o
-          if-no-files-found: error

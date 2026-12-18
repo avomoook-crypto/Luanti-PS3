@@ -1,0 +1,16 @@
+name: GitHub Actions runner availability test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ps3-platform-bootstrap
+    paths:
+      - ".github/workflows/runner-test.yml"
+
+jobs:
+  ubuntu-runner-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm hosted runner starts
+        run: echo "GitHub-hosted ubuntu-latest runner started successfully."

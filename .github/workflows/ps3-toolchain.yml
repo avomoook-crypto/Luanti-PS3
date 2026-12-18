@@ -143,6 +143,43 @@ jobs:
           make -j"$(nproc)"
           make install
 
+      - name: Build Luanti's missing PS3 database and compression libraries
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          prefix="$PS3DEV/portlibs/ppu"
+          toolchain="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake"
+
+          git clone --depth 1 --branch v1.5.7 https://github.com/facebook/zstd.git "$RUNNER_TEMP/zstd"
+          cmake -S "$RUNNER_TEMP/zstd/build/cmake" -B "$RUNNER_TEMP/zstd-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
+            -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_SHARED=OFF \
+            -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_TESTS=OFF
+          cmake --build "$RUNNER_TEMP/zstd-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/zstd-build"
+
+          curl --fail --location "https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip" \
+            --output "$RUNNER_TEMP/sqlite.zip"
+          mkdir -p "$RUNNER_TEMP/sqlite-src"
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d "$RUNNER_TEMP/sqlite-src"
+          sqlite_dir="$(find "$RUNNER_TEMP/sqlite-src" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          powerpc64-ps3-elf-gcc -O2 -DSQLITE_THREADSAFE=1 \
+            -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
+            -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
+          mkdir -p "$prefix/include" "$prefix/lib"
+          powerpc64-ps3-elf-ar rcs "$prefix/lib/libsqlite3.a" "$RUNNER_TEMP/sqlite3.o"
+          cp "$sqlite_dir/sqlite3.h" "$sqlite_dir/sqlite3ext.h" "$prefix/include/"
+
+          git clone --depth 1 --branch v1.11.4 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"
+          cmake -S "$RUNNER_TEMP/libzip" -B "$RUNNER_TEMP/libzip-build" \
+            -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
+            -DCMAKE_PREFIX_PATH="$prefix" -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF \
+            -DBUILD_DOC=OFF -DENABLE_OPENSSL=OFF -DENABLE_BZIP2=OFF \
+            -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF
+          cmake --build "$RUNNER_TEMP/libzip-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/libzip-build"
+
       - name: Configure the complete Luanti client for PS3
         run: |
           set -euo pipefail

@@ -62,7 +62,9 @@ jobs:
           set -euo pipefail
           ppu-gcc --version
           ppu-g++ --version
-          test -d "$PS3DEV/ppu"
+          echo "PPU compiler target: $(ppu-gcc -dumpmachine)"
+          command -v ppu-readelf
+          ppu-readelf --version
 
       - name: Compile a C++17 PS3 target smoke test
         run: |

@@ -118,24 +118,40 @@ jobs:
           test -f src/library/libEGL.a
           test -f src/library/libGL.a
 
-      - name: Compile Irrlicht's PS3 EGL manager
+      - name: Build SDL2 PSL1GHT input backend
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
-          powerpc64-ps3-elf-g++ -std=c++17 -Wall -Wextra \
-            -D_IRR_COMPILE_WITH_EGL_MANAGER_ -D_IRR_PS3_PLATFORM_ -D_IRR_POSIX_API_ \
-            -I"$GITHUB_WORKSPACE/irr/include" \
-            -I"$GITHUB_WORKSPACE/irr/src" \
-            -I"$RUNNER_TEMP/RSXGL/include" \
-            -I"$PS3DEV/ppu/include" \
-            -c "$GITHUB_WORKSPACE/irr/src/CEGLManager.cpp" \
-            -o "$RUNNER_TEMP/ps3-ceglmanager.o"
-          file "$RUNNER_TEMP/ps3-ceglmanager.o"
-          powerpc64-ps3-elf-readelf -h "$RUNNER_TEMP/ps3-ceglmanager.o"
+          export PSL1GHT="${PSL1GHT:-$PS3DEV}"
+          git clone --depth 1 https://github.com/humbertodias/SDL2_PSL1GHT.git "$RUNNER_TEMP/SDL2_PSL1GHT"
+          cd "$RUNNER_TEMP/SDL2_PSL1GHT"
+          chmod +x script.sh
+          ./script.sh
+          make -j"$(nproc)"
+          make install
 
-      - name: Upload EGL integration compile object
+      - name: Compile PS3 Irrlicht EGL, device and renderer objects
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          export RSXGL="$RUNNER_TEMP/RSXGL"
+          export SDL2_INC="$PS3DEV/portlibs/ppu/include/SDL2"
+          common_flags="-std=c++17 -Wall -Wextra -D_IRR_COMPILE_WITH_EGL_MANAGER_ -D_IRR_PS3_PLATFORM_ -D_IRR_POSIX_API_ -D_IRR_COMPILE_WITH_SDL_DEVICE_ -D_IRR_COMPILE_WITH_JOYSTICK_EVENTS_ -DENABLE_OPENGL3"
+          includes="-I$GITHUB_WORKSPACE/irr/include -I$GITHUB_WORKSPACE/irr/src -I$RSXGL/include -I$PS3DEV/ppu/include -I$SDL2_INC"
+          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CEGLManager.cpp" -o "$RUNNER_TEMP/ps3-ceglmanager.o"
+          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/CIrrDeviceSDL.cpp" -o "$RUNNER_TEMP/ps3-cirrdevice.o"
+          powerpc64-ps3-elf-g++ $common_flags $includes -c "$GITHUB_WORKSPACE/irr/src/OpenGL3/DriverGL3.cpp" -o "$RUNNER_TEMP/ps3-drivergl3.o"
+          for object in "$RUNNER_TEMP/ps3-ceglmanager.o" "$RUNNER_TEMP/ps3-cirrdevice.o" "$RUNNER_TEMP/ps3-drivergl3.o"; do
+            file "$object"
+            powerpc64-ps3-elf-readelf -h "$object"
+          done
+
+      - name: Upload PS3 Irrlicht integration compile objects
         uses: actions/upload-artifact@v4
         with:
-          name: ps3-rsxgl-egl-manager-compile-test
-          path: "$RUNNER_TEMP/ps3-ceglmanager.o"
+          name: ps3-irrlicht-rsxgl-compile-test
+          path: |
+            ${{ runner.temp }}/ps3-ceglmanager.o
+            ${{ runner.temp }}/ps3-cirrdevice.o
+            ${{ runner.temp }}/ps3-drivergl3.o
           if-no-files-found: error

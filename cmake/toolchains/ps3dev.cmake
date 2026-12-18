@@ -56,7 +56,16 @@ set(CMAKE_EXE_LINKER_FLAGS_INIT
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
   "-lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
-  "-lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm -lstdc++")
+  "-lstdc++ -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
+set(CMAKE_C_STANDARD_LIBRARIES_INIT
+  "-lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
+
+# PSL1GHT's PPU target does not provide pthreads by default. The PS3 build
+# workflow installs pthread-emb into the PPU portlibs prefix.
+set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+set(CMAKE_THREAD_LIBS_INIT "-lpthread")
+set(CMAKE_HAVE_THREADS_LIBRARY TRUE)
+set(CMAKE_USE_PTHREADS_INIT TRUE)
 
 set(CMAKE_FIND_ROOT_PATH
   "${PS3DEV_ROOT}/ppu"

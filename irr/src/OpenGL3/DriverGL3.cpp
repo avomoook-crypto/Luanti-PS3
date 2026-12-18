@@ -102,7 +102,9 @@ void COpenGL3Driver::initFeatures()
 #ifdef _IRR_PS3_PLATFORM_
 	Feature.TexStorage = false; // RSXGL does not expose glTexStorage*.
 	Feature.ColorAttachment = 1;
-	Feature.MaxTextureUnits = MATERIAL_MAX_TEXTURES;
+	const GLint rsxglTextureUnits = GetInteger(GL_MAX_TEXTURE_IMAGE_UNITS);
+	Feature.MaxTextureUnits = rsxglTextureUnits > 0 && rsxglTextureUnits < MATERIAL_MAX_TEXTURES ?
+			rsxglTextureUnits : MATERIAL_MAX_TEXTURES;
 	Feature.MultipleRenderTarget = 1;
 	Feature.MaxUBOSize = 0;
 #else
@@ -118,10 +120,12 @@ void COpenGL3Driver::initFeatures()
 	// COGLESCoreExtensionHandler
 #ifdef _IRR_PS3_PLATFORM_
 	// RSXGL glGetIntegerv/glGetFloatv only supports MAX_TEXTURE_SIZE and
-	// MAX_TEXTURE_IMAGE_UNITS. Avoid unsupported queries during startup.
+	// MAX_TEXTURE_IMAGE_UNITS. Use those supported queries; avoid all others.
 	MaxAnisotropy = 1;
 	MaxIndices = 65535;
-	MaxTextureSize = 4096;
+	MaxTextureSize = GetInteger(GL_MAX_TEXTURE_SIZE);
+	if (MaxTextureSize <= 0)
+		MaxTextureSize = 4096;
 	MaxTextureLODBias = 0.0f;
 	DimAliasedLine[0] = 1.0f;
 	DimAliasedLine[1] = 1.0f;

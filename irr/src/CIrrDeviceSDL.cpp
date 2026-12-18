@@ -1471,7 +1471,8 @@ u32 CIrrDeviceSDL::getFullscreenFlag(bool fullscreen)
 bool CIrrDeviceSDL::setFullscreen(bool fullscreen)
 {
 #ifdef _IRR_PS3_PLATFORM_
-	return fullscreen;
+	(void)fullscreen;
+	return true; // RSXGL owns a fixed full-screen display.
 #endif
 	if (!Window)
 		return false;

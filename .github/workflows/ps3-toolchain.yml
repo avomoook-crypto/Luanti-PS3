@@ -152,7 +152,7 @@ jobs:
               return value.load() == 1 ? 0 : 1;
           }
           EOF
-          powerpc64-ps3-elf-g++ -std=c++17 -pthread \
+          powerpc64-ps3-elf-g++ -std=c++17 -D_ANSI_SOURCE \
             -I"$PS3DEV/portlibs/ppu/include" \
             "$RUNNER_TEMP/ps3-pthread-smoke.cpp" \
             -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \

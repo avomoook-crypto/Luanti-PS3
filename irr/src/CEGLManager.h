@@ -40,6 +40,10 @@ public:
 	automatically activates it. */
 	bool generateSurface() override;
 
+#ifdef _IRR_PS3_PLATFORM_
+	bool getSurfaceSize(u32 &width, u32 &height) const;
+#endif
+
 	// Destroy EGL surface.
 	/* This method destroy EGL. On some platforms eg. Android, we should call
 	this method on each pause, because after resume this surface may not be valid.

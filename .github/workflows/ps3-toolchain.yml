@@ -94,6 +94,17 @@ jobs:
           unset HOST PREFIX AR AS CXXFILT LD NM OBJCOPY OBJDUMP RANLIB READELF STRINGS STRIP GCC CPP CXX CC ACLOCAL_PATH PKG_CONFIG_LIBDIR
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           export PSL1GHT="${PSL1GHT:-$PS3DEV}"
+          # The container SDK is missing sysutil/video.h, although SDL2's
+          # PSL1GHT video backend includes it. Fill only that missing SDK header
+          # from the official PSL1GHT source; keep the installed toolchain/libs.
+          if [ ! -f "$PSL1GHT/ppu/include/sysutil/video.h" ]; then
+            test -f "$PSL1GHT/ppu/include/ppu-types.h"
+            git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-headers"
+            test -f "$RUNNER_TEMP/PSL1GHT-headers/ppu/include/sysutil/video.h"
+            mkdir -p "$PSL1GHT/ppu/include/sysutil"
+            install -m 0644 "$RUNNER_TEMP/PSL1GHT-headers/ppu/include/sysutil/video.h" "$PSL1GHT/ppu/include/sysutil/video.h"
+          fi
+          test -f "$PSL1GHT/ppu/include/sysutil/video.h"
           git clone --depth 1 https://github.com/humbertodias/SDL2_PSL1GHT.git "$RUNNER_TEMP/SDL2_PSL1GHT"
           cd "$RUNNER_TEMP/SDL2_PSL1GHT"
           chmod +x script.sh

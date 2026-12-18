@@ -78,6 +78,7 @@ void COpenGL3Driver::initFeatures()
 	LODBiasSupported = true;
 	BlendMinMaxSupported = true;
 #ifdef _IRR_PS3_PLATFORM_
+	LODBiasSupported = false;
 	// RSXGL is a partial 3.1 core implementation. Do not advertise optional
 	// features that its STATUS/API does not guarantee (MSAA textures, arrays,
 	// KHR_debug, float render targets, or UBOs).

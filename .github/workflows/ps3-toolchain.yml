@@ -133,6 +133,28 @@ jobs:
           export CFLAGS="${CFLAGS:-} -D_ANSI_SOURCE"
           make -C "$RUNNER_TEMP/pthread-emb-ps3/src/platform/psl1ght" \
             install PSL1GHT="$RUNNER_TEMP/PSL1GHT-src" -j"$(nproc)"
+          # The PTE pthread header declares C functions but lacks C++ linkage
+          # guards. Add them around the public function declarations only.
+          python3 - "$PS3DEV/portlibs/ppu/include/pthread.h" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          start = "    int  pthread_init (void);"
+          end = "    /*\n     * Some compiler environments don't define some things.\n     */"
+          if source.count(start) != 1 or source.count(end) != 1:
+              raise SystemExit("Unexpected pthread.h layout; refusing unsafe patch")
+          source = source.replace(
+              start,
+              "#ifdef __cplusplus\\nextern \\"C\\" {\\n#endif\\n\\n" + start,
+              1,
+          )
+          source = source.replace(
+              end,
+              "#ifdef __cplusplus\\n}\\n#endif\\n\\n" + end,
+              1,
+          )
+          path.write_text(source)
+          PY
           powerpc64-ps3-elf-gcc-ranlib "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -f "$PS3DEV/portlibs/ppu/include/pthread.h"

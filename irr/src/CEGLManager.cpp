@@ -425,6 +425,22 @@ void CEGLManager::destroySurface()
 	EglSurface = EGL_NO_SURFACE;
 }
 
+#ifdef _IRR_PS3_PLATFORM_
+bool CEGLManager::getSurfaceSize(u32 &width, u32 &height) const
+{
+	EGLint surfaceWidth = 0;
+	EGLint surfaceHeight = 0;
+	if (EglSurface == EGL_NO_SURFACE ||
+			!eglQuerySurface(EglDisplay, EglSurface, EGL_WIDTH, &surfaceWidth) ||
+			!eglQuerySurface(EglDisplay, EglSurface, EGL_HEIGHT, &surfaceHeight) ||
+			surfaceWidth <= 0 || surfaceHeight <= 0)
+		return false;
+	width = static_cast<u32>(surfaceWidth);
+	height = static_cast<u32>(surfaceHeight);
+	return true;
+}
+#endif
+
 bool CEGLManager::generateContext()
 {
 	if (EglDisplay == EGL_NO_DISPLAY || EglSurface == EGL_NO_SURFACE)

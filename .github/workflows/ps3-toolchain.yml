@@ -166,6 +166,30 @@ jobs:
           test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -f "$PS3DEV/portlibs/ppu/include/pthread.h"
 
+      - name: Link-test C++17 threads on the PPU target
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          cat > "$RUNNER_TEMP/ps3-pthread-smoke.cpp" <<'EOF'
+          #include <atomic>
+          #include <thread>
+          int main()
+          {
+              std::atomic<int> value{0};
+              std::thread worker([&value]() { value.store(1); });
+              worker.join();
+              return value.load() == 1 ? 0 : 1;
+          }
+          EOF
+          powerpc64-ps3-elf-g++ -std=c++17 -pthread \
+            -I"$PS3DEV/portlibs/ppu/include" \
+            "$RUNNER_TEMP/ps3-pthread-smoke.cpp" \
+            -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
+            -lstdc++ -lpthread -lpsl1ght -lrsx -lgcm_sys -lsysutil -lio \
+            -lnet -lnetctl -lsysmodule -llv2 -lm \
+            -o "$RUNNER_TEMP/ps3-pthread-smoke.elf"
+          powerpc64-ps3-elf-readelf -h "$RUNNER_TEMP/ps3-pthread-smoke.elf"
+
       - name: Build Luanti's missing PS3 database and compression libraries
         run: |
           set -euo pipefail

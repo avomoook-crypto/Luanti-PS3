@@ -1,4 +1,4 @@
-name: PS3 toolchain smoke test
+name: Build Luanti PS3 client and PKG
 
 on:
   workflow_dispatch:
@@ -93,7 +93,7 @@ jobs:
           path: ps3-toolchain-smoke.o
           if-no-files-found: error
 
-  rsxgl-egl-integration-compile:
+  luanti-ps3-client-and-pkg:
     runs-on: ubuntu-latest
     container: scummvm/dockerized-toolchains:ps3
     steps:

@@ -36,6 +36,9 @@
 #endif
 
 #include "CSDLManager.h"
+#ifdef _IRR_PS3_PLATFORM_
+#include "CEGLManager.h"
+#endif
 
 #ifndef _IRR_USE_SDL3_
 	// SDL2 backwards compatibility for things that were renamed in SDL3.
@@ -407,8 +410,14 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 #ifndef _IRR_USE_SDL3_
 		flags |= SDL_INIT_TIMER;
 #endif
-		if (CreationParams.DriverType != video::EDT_NULL)
+		if (CreationParams.DriverType != video::EDT_NULL
+#ifndef _IRR_PS3_PLATFORM_
+			)
 			flags |= SDL_INIT_VIDEO;
+#else
+			)
+			flags |= 0; // PS3 uses RSXGL/EGL directly; SDL is input/events only.
+#endif
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 		flags |= SDL_INIT_JOYSTICK;
 		flags |= SDL_INIT_GAMEPAD;
@@ -589,6 +598,13 @@ bool CIrrDeviceSDL::createWindow()
 
 bool CIrrDeviceSDL::createWindowWithContext()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	// The PS3 has no SDL window system. RSXGL/EGL owns the full-screen
+	// 720p display; SDL is initialized only for controller events.
+	Width = CreationParams.WindowSize.Width ? CreationParams.WindowSize.Width : 1280;
+	Height = CreationParams.WindowSize.Height ? CreationParams.WindowSize.Height : 720;
+	return true;
+#else
 	u32 SDL_Flags = 0;
 	if (CreationParams.WindowHighPixelDensity)
 		SDL_Flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
@@ -721,6 +737,7 @@ bool CIrrDeviceSDL::createWindowWithContext()
 
 	return true;
 #endif // !_IRR_EMSCRIPTEN_PLATFORM_
+#endif // _IRR_PS3_PLATFORM_
 }
 
 //! create the driver
@@ -731,8 +748,22 @@ void CIrrDeviceSDL::createDriver()
 		return;
 	}
 
+#ifdef _IRR_PS3_PLATFORM_
+	ContextManager = new video::CEGLManager();
+	if (!ContextManager->initialize(CreationParams, {}) ||
+			!ContextManager->generateSurface() ||
+			!ContextManager->generateContext() ||
+			!ContextManager->activateContext(ContextManager->getContext())) {
+		os::Printer::log("Could not initialize PS3 RSXGL/EGL context.", ELL_ERROR);
+		ContextManager->drop();
+		ContextManager = nullptr;
+		Close = true;
+		return;
+	}
+#else
 	ContextManager = new video::CSDLManager(this);
 	ContextManager->initialize(CreationParams, {});
+#endif
 
 	switch (CreationParams.DriverType) {
 	case video::EDT_OPENGL:
@@ -1226,6 +1257,8 @@ void CIrrDeviceSDL::sleep(u32 timeMs, bool pauseTimer)
 //! sets the caption of the window
 void CIrrDeviceSDL::setWindowCaption(const wchar_t *text)
 {
+	if (!Window)
+		return;
 	core::stringc textc;
 	core::wStringToUTF8(textc, text);
 	SDL_SetWindowTitle(Window, textc.c_str());
@@ -1331,6 +1364,9 @@ bool CIrrDeviceSDL::isWindowMaximized() const
 
 bool CIrrDeviceSDL::isFullscreen() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#endif
 	if (!Window)
 		return false;
 
@@ -1381,12 +1417,19 @@ bool CIrrDeviceSDL::isWindowVisible() const
 //! Checks if the Irrlicht device supports touch events.
 bool CIrrDeviceSDL::supportsTouchEvents() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return true;
+#endif
 }
 
 //! returns if window is active. if not, nothing need to be drawn
 bool CIrrDeviceSDL::isWindowActive() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#endif
 #ifdef _IRR_EMSCRIPTEN_PLATFORM_
 	// Hidden test only does something in some browsers (when tab in background or window is minimized)
 	// In other browsers code automatically doesn't seem to be called anymore.

@@ -224,7 +224,7 @@ jobs:
           EOF
           # Pre-include PTE's pthread header before Newlib time/sys headers so
           # its POSIX types are selected consistently for this translation unit.
-          powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 \
+          powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_WAL=1 -DSQLITE_MAX_MMAP_SIZE=0 \
             -include "$prefix/include/pthread.h" \
             -I"$prefix/include" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
             -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"

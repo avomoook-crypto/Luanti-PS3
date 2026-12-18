@@ -74,6 +74,10 @@ jobs:
             -e 's|^BUILD_APP_CXX = .*|BUILD_APP_CXX = g++|' \
             "$mesa_config"
           grep -E '^BUILD_(CC|CXX|APP_CXX) = ' "$mesa_config"
+          # RSXGL documents nv40asm as a build-host utility, not PS3 code.
+          # Build this subdirectory with the native Linux compiler first;
+          # the remaining RSXGL libraries still use the PPU cross-compiler.
+          make -C src/cgcomp CC=gcc CXX=g++ -j"$(nproc)"
           make -j"$(nproc)"
           test -f src/library/libEGL.a
           test -f src/library/libGL.a

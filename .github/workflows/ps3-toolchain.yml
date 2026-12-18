@@ -144,6 +144,26 @@ jobs:
           make -j"$(nproc)"
           make install
 
+      - name: Build the POSIX thread library for Luanti and SQLite
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          git clone --depth 1 https://github.com/tbwcjw/pthread-emb-ps3.git "$RUNNER_TEMP/pthread-emb-ps3"
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
+          mkdir -p "$PS3DEV/ppu/bin" "$PS3DEV/portlibs/ppu/lib/pkgconfig"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" "$PS3DEV/ppu/bin/ppu-gcc"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" "$PS3DEV/ppu/bin/ppu-g++"
+          ln -sf "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" "$PS3DEV/ppu/bin/ppu-ar"
+          ln -sfn "$PS3DEV/ppu/bin" "$RUNNER_TEMP/PSL1GHT-src/ppu/bin"
+          ln -sfn "$PS3DEV/ppu/lib" "$RUNNER_TEMP/PSL1GHT-src/ppu/lib"
+          mkdir -p "$RUNNER_TEMP/PSL1GHT-src/portlibs"
+          ln -sfn "$PS3DEV/portlibs/ppu" "$RUNNER_TEMP/PSL1GHT-src/portlibs/ppu"
+          export PATH="$PS3DEV/ppu/bin:$PS3DEV/bin:$PATH"
+          make -C "$RUNNER_TEMP/pthread-emb-ps3/src/platform/psl1ght" \
+            install PSL1GHT="$RUNNER_TEMP/PSL1GHT-src" -j"$(nproc)"
+          test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
+          test -f "$PS3DEV/portlibs/ppu/include/pthread.h"
+
       - name: Build Luanti's missing PS3 database and compression libraries
         run: |
           set -euo pipefail

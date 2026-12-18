@@ -203,8 +203,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
           cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage" --component Unspecified
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
-          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} \\;
-          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} \\;
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} \;
+          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} \;
 
       - name: Upload complete PS3 client build
         uses: actions/upload-artifact@v4

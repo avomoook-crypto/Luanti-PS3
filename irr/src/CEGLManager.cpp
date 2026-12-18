@@ -110,8 +110,10 @@ bool CEGLManager::generateSurface()
 	if (EGL_NO_SURFACE == EglSurface)
 		EglSurface = eglCreateWindowSurface(EglDisplay, EglConfig, 0, 0);
 
-	if (EGL_NO_SURFACE == EglSurface)
-		os::Printer::log("Could not create EGL surface.");
+	if (EGL_NO_SURFACE == EglSurface) {
+		os::Printer::log("Could not create EGL surface.", ELL_ERROR);
+		return false;
+	}
 
 	if (Params.Vsync)
 		eglSwapInterval(EglDisplay, 1);

@@ -1,5 +1,9 @@
 name: Experimental Luanti PS3 client and PKG build
 
+concurrency:
+  group: luanti-ps3-platform-bootstrap
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:

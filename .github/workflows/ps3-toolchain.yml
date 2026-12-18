@@ -128,6 +128,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/PSL1GHT-src/portlibs"
           ln -sfn "$PS3DEV/portlibs/ppu" "$RUNNER_TEMP/PSL1GHT-src/portlibs/ppu"
           export PATH="$PS3DEV/ppu/bin:$PS3DEV/bin:$PATH"
+          # Pthreads-embedded supplies its own pthread.h/types. Prevent Newlib's
+          # default POSIX/BSD feature set from pre-declaring conflicting types.
+          export CFLAGS="${CFLAGS:-} -D_ANSI_SOURCE"
           make -C "$RUNNER_TEMP/pthread-emb-ps3/src/platform/psl1ght" \
             install PSL1GHT="$RUNNER_TEMP/PSL1GHT-src" -j"$(nproc)"
           powerpc64-ps3-elf-gcc-ranlib "$PS3DEV/portlibs/ppu/lib/libpthread.a"

@@ -1296,7 +1296,12 @@ float CIrrDeviceSDL::getDisplayDensity() const
 
 void CIrrDeviceSDL::SwapWindow()
 {
+#ifdef _IRR_PS3_PLATFORM_
+	if (ContextManager)
+		ContextManager->swapBuffers();
+#else
 	SDL_GL_SwapWindow(Window);
+#endif
 }
 
 //! pause execution temporarily
@@ -1377,7 +1382,10 @@ void CIrrDeviceSDL::closeDevice()
 //! Sets if the window should be resizable in windowed mode.
 void CIrrDeviceSDL::setResizable(bool resize)
 {
-#ifdef _IRR_EMSCRIPTEN_PLATFORM_
+#ifdef _IRR_PS3_PLATFORM_
+	(void)resize;
+	return;
+#elif defined(_IRR_EMSCRIPTEN_PLATFORM_)
 	os::Printer::log("Resizable not available on the web.", ELL_WARNING);
 	return;
 #else  // !_IRR_EMSCRIPTEN_PLATFORM_
@@ -1423,7 +1431,11 @@ void CIrrDeviceSDL::restoreWindow()
 
 bool CIrrDeviceSDL::isWindowMaximized() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_MAXIMIZED) != 0;
+#endif
 }
 
 bool CIrrDeviceSDL::isFullscreen() const
@@ -1458,6 +1470,9 @@ u32 CIrrDeviceSDL::getFullscreenFlag(bool fullscreen)
 
 bool CIrrDeviceSDL::setFullscreen(bool fullscreen)
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return fullscreen;
+#endif
 	if (!Window)
 		return false;
 #ifdef _IRR_USE_SDL3_
@@ -1494,6 +1509,9 @@ bool CIrrDeviceSDL::isWindowActive() const
 #ifdef _IRR_PS3_PLATFORM_
 	return true;
 #endif
+#ifdef _IRR_PS3_PLATFORM_
+	return true;
+#endif
 #ifdef _IRR_EMSCRIPTEN_PLATFORM_
 	// Hidden test only does something in some browsers (when tab in background or window is minimized)
 	// In other browsers code automatically doesn't seem to be called anymore.
@@ -1524,7 +1542,11 @@ bool CIrrDeviceSDL::isWindowFocused() const
 //! returns if window is minimized.
 bool CIrrDeviceSDL::isWindowMinimized() const
 {
+#ifdef _IRR_PS3_PLATFORM_
+	return false;
+#else
 	return Window && (SDL_GetWindowFlags(Window) & SDL_WINDOW_MINIMIZED) != 0;
+#endif
 }
 
 bool CIrrDeviceSDL::showErrorMessageBox(SDL_Window *window, const char *title, const char *message)

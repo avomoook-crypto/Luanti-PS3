@@ -73,7 +73,9 @@ endif()
 
 # Device
 
-if(WIN32)
+if(PS3_TARGET)
+	add_compile_definitions(_IRR_PS3_PLATFORM_ _IRR_COMPILE_WITH_EGL_MANAGER_ _IRR_POSIX_API_)
+elseif(WIN32)
 	add_compile_definitions(_IRR_WINDOWS_ _IRR_WINDOWS_API_)
 elseif(APPLE)
 	add_compile_definitions(_IRR_OSX_PLATFORM_)
@@ -101,6 +103,13 @@ if(NOT ANDROID)
 	set(DEFAULT_OPENGL3 TRUE)
 endif()
 option(ENABLE_OPENGL3 "Enable OpenGL 3+" ${DEFAULT_OPENGL3})
+
+if(PS3_TARGET)
+	# RSXGL exposes desktop OpenGL through EGL; the legacy fixed-function
+	# driver is not compatible with its OpenGL core profile.
+	set(ENABLE_OPENGL FALSE CACHE BOOL "Disable legacy OpenGL on PS3" FORCE)
+	set(ENABLE_OPENGL3 TRUE CACHE BOOL "Enable OpenGL 3+ on PS3" FORCE)
+endif()
 
 if(ANDROID OR EMSCRIPTEN)
 	set(ENABLE_OPENGL FALSE)
@@ -164,9 +173,12 @@ if(OPENGL_DIRECT_LINK)
 	find_package(OpenGL REQUIRED)
 endif()
 
-if(EMSCRIPTEN)
+if(EMSCRIPTEN OR PS3_TARGET)
 	find_path(EGL_INCLUDE_DIR EGL/egl.h)
 	find_library(EGL_LIBRARY NAMES EGL)
+	if(PS3_TARGET AND (NOT EGL_INCLUDE_DIR OR NOT EGL_LIBRARY))
+		message(FATAL_ERROR "PS3 EGL headers/library not found. Build and install RSXGL into the PS3DEV PPU prefix first.")
+	endif()
 endif()
 
 set(USE_SDL2_SHARED FALSE)

@@ -231,6 +231,23 @@ int main() {}" CHECK_SDL_VERSION)
 		set_target_properties(SDL2::SDL2 PROPERTIES
 			IMPORTED_LOCATION "${SDL2_LIBRARIES}")
 	endif()
+
+	if(PS3_TARGET AND USE_SDL2_STATIC AND NOT TARGET SDL2::SDL2-static)
+		# The PS3 SDL2_PSL1GHT port installs a static libSDL2.a and does not
+		# ship SDL2's upstream CMake package targets. Create the target that
+		# Irrlicht links below from the library found by FindSDL2.cmake.
+		find_library(PS3_SDL2_STATIC_LIBRARY
+			NAMES SDL2
+			HINTS "${PS3DEV_ROOT}/portlibs/ppu/lib"
+			NO_DEFAULT_PATH)
+		if(NOT PS3_SDL2_STATIC_LIBRARY)
+			message(FATAL_ERROR "PS3 SDL2 static library libSDL2.a not found in PS3DEV portlibs")
+		endif()
+		add_library(SDL2::SDL2-static STATIC IMPORTED GLOBAL)
+		set_target_properties(SDL2::SDL2-static PROPERTIES
+			IMPORTED_LOCATION "${PS3_SDL2_STATIC_LIBRARY}"
+			INTERFACE_INCLUDE_DIRECTORIES "${SDL2_INCLUDE_DIRS}")
+	endif()
 endif()
 
 # More special config

@@ -1,4 +1,4 @@
-name: Experimental Luanti PS3 client and PKG build
+name: Build Luanti PS3 client and PKG (experimental)
 
 concurrency:
   group: luanti-ps3-platform-bootstrap
@@ -15,7 +15,6 @@ on:
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"
       - "src/CMakeLists.txt"
-      - "tests/ps3-toolchain-smoke.cpp"
       - "irr/src/CEGLManager.cpp"
       - "irr/src/CEGLManager.h"
       - "irr/src/CIrrDeviceSDL.cpp"
@@ -32,74 +31,6 @@ permissions:
   contents: read
 
 jobs:
-  ppu-toolchain:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out Luanti
-        uses: actions/checkout@v4
-
-      - name: Install host prerequisites
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y curl jq tar
-
-      - name: Download the official PS3DEV Linux toolchain package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          asset_url="$(gh api repos/ps3dev/ps3toolchain/releases \
-            --jq 'map(select(.prerelease and (.draft | not))) | sort_by(.published_at) | reverse | .[0].assets[] | select(.name == "ps3dev-linux-X64.tar.gz") | .browser_download_url')"
-          if [ -z "$asset_url" ]; then
-            echo "No matching Linux x64 PS3DEV toolchain release asset was found." >&2
-            exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/ps3dev"
-          curl --fail --location "$asset_url" | tar -xz -C "$RUNNER_TEMP/ps3dev"
-          echo "PS3DEV=$RUNNER_TEMP/ps3dev/ps3dev" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/ps3dev/ps3dev/ppu/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/ps3dev/spu/bin" >> "$GITHUB_PATH"
-
-      - name: Verify PPU compiler
-        run: |
-          set -euo pipefail
-          powerpc64-ps3-elf-gcc --version
-          powerpc64-ps3-elf-g++ --version
-          echo "PPU compiler target: $(powerpc64-ps3-elf-gcc -dumpmachine)"
-          command -v powerpc64-ps3-elf-readelf
-          powerpc64-ps3-elf-readelf --version
-
-      - name: Compile a C++17 PS3 target smoke test
-        run: |
-          set -euo pipefail
-          powerpc64-ps3-elf-g++ -std=c++17 -Wall -Wextra -Werror -c \
-            tests/ps3-toolchain-smoke.cpp \
-            -o ps3-toolchain-smoke.o
-          file ps3-toolchain-smoke.o
-          powerpc64-ps3-elf-readelf -h ps3-toolchain-smoke.o
-
-      - name: Configure and build with the CMake toolchain
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ps3-cmake-smoke"
-          cat > "$RUNNER_TEMP/ps3-cmake-smoke/CMakeLists.txt" <<EOF
-          cmake_minimum_required(VERSION 3.16)
-          project(PS3ToolchainSmoke LANGUAGES CXX)
-          add_library(ps3_toolchain_smoke OBJECT "$GITHUB_WORKSPACE/tests/ps3-toolchain-smoke.cpp")
-          target_compile_features(ps3_toolchain_smoke PRIVATE cxx_std_17)
-          EOF
-          cmake -S "$RUNNER_TEMP/ps3-cmake-smoke" \
-            -B "$RUNNER_TEMP/ps3-cmake-smoke/build" \
-            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake"
-          cmake --build "$RUNNER_TEMP/ps3-cmake-smoke/build" --verbose
-
-      - name: Upload compiler test object
-        uses: actions/upload-artifact@v4
-        with:
-          name: ps3-ppu-toolchain-smoke-test
-          path: ps3-toolchain-smoke.o
-          if-no-files-found: error
-
   luanti-ps3-client-and-pkg:
     runs-on: ubuntu-latest
     container: scummvm/dockerized-toolchains:ps3

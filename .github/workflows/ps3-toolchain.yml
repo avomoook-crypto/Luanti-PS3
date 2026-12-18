@@ -244,11 +244,24 @@ jobs:
           powerpc64-ps3-elf-gcc-ranlib "$prefix/lib/libsqlite3.a"
           cp "$sqlite_dir/sqlite3.h" "$sqlite_dir/sqlite3ext.h" "$prefix/include/"
 
-          git clone --depth 1 --branch v1.11.4 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"
+          # libzip 1.11.x switched to C11 Annex K *_s functions that this
+          # Newlib does not implement. Luanti needs only the older libzip API,
+          # so use 1.9.2 and expose the POSIX prototypes hidden by _ANSI_SOURCE.
+          git clone --depth 1 --branch v1.9.2 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"
+          cat > "$RUNNER_TEMP/libzip-ps3-compat.h" <<'EOF'
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <sys/types.h>
+          extern int strcasecmp(const char *, const char *);
+          extern char *strdup(const char *);
+          extern FILE *fdopen(int, const char *);
+          EOF
+          libzip_cflags="-mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ -I$prefix/include -include $RUNNER_TEMP/libzip-ps3-compat.h"
           cmake -S "$RUNNER_TEMP/libzip" -B "$RUNNER_TEMP/libzip-build" \
             -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
-            -DCMAKE_PREFIX_PATH="$prefix" -DBUILD_SHARED_LIBS=OFF \
-            -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF \
+            -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_C_FLAGS="$libzip_cflags" \
+            -DBUILD_SHARED_LIBS=OFF -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF \
             -DBUILD_DOC=OFF -DENABLE_OPENSSL=OFF -DENABLE_BZIP2=OFF \
             -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF
           cmake --build "$RUNNER_TEMP/libzip-build" --parallel 2

@@ -685,8 +685,8 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 #endif
 		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3 && !use_glsl13;
 		if (use_glsl13) {
-			shaders_header << "#version 130\\n"
-				<< "#define CENTROID_ centroid\\n";
+			shaders_header << "#version 130\n"
+				<< "#define CENTROID_ centroid\n";
 		} else if (use_glsl15) {
 			assert(!use_glsl3);
 			shaders_header << "#version 150\n"
@@ -730,7 +730,7 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 			ATTRIBUTE_(1) mediump vec3 inVertexNormal;
 			ATTRIBUTE_(2) lowp vec4 inVertexColor_raw;
 		)";
-		if (use_glsl3 || use_glsl15)
+		if (use_glsl3 || use_glsl15 || use_glsl13)
 			vertex_header += "ATTRIBUTE_(3) mediump uint inVertexAux;";
 		vertex_header += R"(
 			ATTRIBUTE_(4) mediump vec2 inTexCoord0;
@@ -744,7 +744,7 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 		}
 		// GLSL 1.5 is a weird version that doesn't have `layout(location=...)`
 		// but `varying` is already deprecated and replaced by `in`/`out`.
-		if (use_glsl3 || use_glsl15) {
+		if (use_glsl3 || use_glsl15 || use_glsl13) {
 			vertex_header += "#define VARYING_ out\n";
 		} else {
 			vertex_header += "#define VARYING_ varying\n";

@@ -46,8 +46,8 @@ set(CMAKE_RANLIB "${PS3_PPU_RANLIB}" CACHE FILEPATH "PS3 PPU ranlib")
 # does not exercise any of them.
 set(PS3_PPU_MACHDEP "-mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections")
 set(PS3_PPU_PORTLIBS_INCLUDE "-I${PS3DEV_ROOT}/portlibs/ppu/include")
-set(CMAKE_C_FLAGS_INIT "${PS3_PPU_MACHDEP} -D__PS3__ -D__PSL1GHT__ ${PS3_PPU_PORTLIBS_INCLUDE}")
-set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX11_USE_C99_STDIO ${PS3_PPU_PORTLIBS_INCLUDE}")
+set(CMAKE_C_FLAGS_INIT "${PS3_PPU_MACHDEP} -pthread -D__PS3__ -D__PSL1GHT__ ${PS3_PPU_PORTLIBS_INCLUDE}")
+set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -pthread -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX11_USE_C99_STDIO ${PS3_PPU_PORTLIBS_INCLUDE}")
 
 # PSL1GHT applications link against these system libraries after the
 # application objects. Keep the flags in the C++ standard libraries tail so
@@ -62,7 +62,7 @@ set(CMAKE_C_STANDARD_LIBRARIES_INIT
 # PSL1GHT's PPU target does not provide pthreads by default. The PS3 build
 # workflow installs pthread-emb into the PPU portlibs prefix.
 set(THREADS_PREFER_PTHREAD_FLAG TRUE)
-set(CMAKE_THREAD_LIBS_INIT "-lpthread")
+set(CMAKE_THREAD_LIBS_INIT "-pthread")
 set(CMAKE_HAVE_THREADS_LIBRARY TRUE)
 set(CMAKE_USE_PTHREADS_INIT TRUE)
 

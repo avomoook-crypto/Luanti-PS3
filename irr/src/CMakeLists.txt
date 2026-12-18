@@ -229,7 +229,7 @@ int main() {}" CHECK_SDL_VERSION)
 	endif()
 
 	# ...no target either.
-	if(NOT TARGET SDL2::SDL2)
+	if(NOT TARGET SDL2::SDL2 AND NOT PS3_TARGET)
 		add_library(SDL2::SDL2 SHARED IMPORTED)
 		set_target_properties(SDL2::SDL2 PROPERTIES
 			IMPORTED_LOCATION "${SDL2_LIBRARIES}")

@@ -35,7 +35,9 @@ bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SE
 		return true;
 
 		// Window is depend on platform.
-#if defined(_IRR_EMSCRIPTEN_PLATFORM_)
+#if defined(_IRR_EMSCRIPTEN_PLATFORM_) || defined(_IRR_PS3_PLATFORM_)
+	// Emscripten and the PS3 RSXGL backend use EGL's default display and
+	// do not expose a native window handle through Irrlicht.
 	EglWindow = 0;
 	EglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
 #endif
@@ -111,11 +113,6 @@ bool CEGLManager::generateSurface()
 	if (EGL_NO_SURFACE == EglSurface)
 		os::Printer::log("Could not create EGL surface.");
 
-#ifdef EGL_VERSION_1_2
-	if (MinorVersion > 1)
-		eglBindAPI(EGL_OPENGL_ES_API);
-#endif
-
 	if (Params.Vsync)
 		eglSwapInterval(EglDisplay, 1);
 
@@ -132,6 +129,10 @@ EGLConfig CEGLManager::chooseConfig(EConfigStyle confStyle)
 	case EDT_OGLES2:
 	case EDT_WEBGL1:
 		eglOpenGLBIT = EGL_OPENGL_ES2_BIT;
+		break;
+	case EDT_OPENGL:
+	case EDT_OPENGL3:
+		eglOpenGLBIT = EGL_OPENGL_BIT;
 		break;
 	default:
 		break;
@@ -441,14 +442,27 @@ bool CEGLManager::generateContext()
 		break;
 	}
 
-	EGLint ContextAttrib[] = {
+	EGLint ContextAttrib[] = { EGL_NONE };
+	const EGLint GLESContextAttrib[] = {
 #ifdef EGL_VERSION_1_3
-			EGL_CONTEXT_CLIENT_VERSION, OpenGLESVersion,
+		EGL_CONTEXT_CLIENT_VERSION, OpenGLESVersion,
 #endif
-			EGL_NONE, 0,
-		};
+		EGL_NONE
+	};
 
-	EglContext = eglCreateContext(EglDisplay, EglConfig, EGL_NO_CONTEXT, ContextAttrib);
+#ifdef EGL_VERSION_1_2
+	// RSXGL exposes desktop OpenGL through EGL_OPENGL_API. GLES clients
+	// must explicitly bind the ES API before creating their context.
+	if (OpenGLESVersion > 0) {
+		if (!eglBindAPI(EGL_OPENGL_ES_API))
+			return false;
+	} else if (!eglBindAPI(EGL_OPENGL_API)) {
+		return false;
+	}
+#endif
+
+	const EGLint *attribs = OpenGLESVersion > 0 ? GLESContextAttrib : ContextAttrib;
+	EglContext = eglCreateContext(EglDisplay, EglConfig, EGL_NO_CONTEXT, attribs);
 
 	if (testEGLError()) {
 		os::Printer::log("Could not create EGL context.", ELL_ERROR);

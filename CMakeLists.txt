@@ -5,6 +5,11 @@ endif()
 
 # This can be read from ${PROJECT_NAME} after project() is called
 project(luanti)
+
+if(PS3_TARGET)
+	# Share the PS3 platform selection with client-side shader and Irrlicht code.
+	add_compile_definitions(_IRR_PS3_PLATFORM_)
+endif()
 set(PROJECT_NAME_CAPITALIZED "Luanti")
 
 set(CMAKE_CXX_STANDARD 17)

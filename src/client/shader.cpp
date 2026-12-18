@@ -686,7 +686,8 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 		const bool use_glsl15 = driver->getDriverType() == video::EDT_OPENGL3 && !use_glsl13;
 		if (use_glsl13) {
 			shaders_header << "#version 130\n"
-				<< "#define CENTROID_ centroid\n";
+				<< "#define CENTROID_ centroid\n"
+				<< "#define lowp\n#define mediump\n#define highp\n";
 		} else if (use_glsl15) {
 			assert(!use_glsl3);
 			shaders_header << "#version 150\n"

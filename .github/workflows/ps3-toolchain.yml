@@ -39,9 +39,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ps3dev"
           curl --fail --location "$asset_url" | tar -xz -C "$RUNNER_TEMP/ps3dev"
           echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/ps3dev/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
-          echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
+
+          # Release archives can change their internal directory layout.
+          # Locate the installed compiler instead of assuming fixed paths.
+          ppu_gcc="$(find "$RUNNER_TEMP/ps3dev" -name ppu-gcc -type f -print -quit)"
+          ppu_gxx="$(find "$RUNNER_TEMP/ps3dev" -name ppu-g++ -type f -print -quit)"
+          if [ -z "$ppu_gcc" ] || [ -z "$ppu_gxx" ]; then
+            echo "Could not locate ppu-gcc and ppu-g++ in the extracted toolchain." >&2
+            echo "Compiler-like files found:" >&2
+            find "$RUNNER_TEMP/ps3dev" -type f \( -name '*gcc*' -o -name '*g++*' \) -print | head -80 >&2 || true
+            echo "Top-level extracted directories:" >&2
+            find "$RUNNER_TEMP/ps3dev" -maxdepth 3 -type d -print | head -80 >&2 || true
+            exit 1
+          fi
+          echo "$(dirname "$ppu_gcc")" >> "$GITHUB_PATH"
+          if [ "$(dirname "$ppu_gxx")" != "$(dirname "$ppu_gcc")" ]; then
+            echo "$(dirname "$ppu_gxx")" >> "$GITHUB_PATH"
+          fi
 
       - name: Verify PPU compiler
         run: |

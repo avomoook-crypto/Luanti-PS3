@@ -17,15 +17,15 @@ E_DRIVER_TYPE COpenGL3Driver::getDriverType() const
 
 OpenGLVersion COpenGL3Driver::getVersionFromOpenGL() const
 {
-	GLint major = 0, minor = 0, profile = 0;
-	GL.GetIntegerv(GL_MAJOR_VERSION, &major);
-	GL.GetIntegerv(GL_MINOR_VERSION, &minor);
 #ifdef _IRR_PS3_PLATFORM_
 	// RSXGL's glGetIntegerv only implements a tiny subset of enums and
 	// does not implement GL_MAJOR_VERSION / GL_MINOR_VERSION. Its own
 	// GL_VERSION string reports "3.1.0 RSXGL".
 	return {OpenGLSpec::Core, 3, 1, 0};
 #else
+	GLint major = 0, minor = 0, profile = 0;
+	GL.GetIntegerv(GL_MAJOR_VERSION, &major);
+	GL.GetIntegerv(GL_MINOR_VERSION, &minor);
 	GL.GetIntegerv(GL_CONTEXT_PROFILE_MASK, &profile);
 	// The spec is clear a context can’t be both core and compatibility at the same time.
 	// However, the returned value is a mask. Ask Khronos why. -- numzero

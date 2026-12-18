@@ -320,6 +320,9 @@ private:
 	void logAttributes();
 	SDL_GLContext Context;
 	SDL_Window *Window;
+#ifdef _IRR_PS3_PLATFORM_
+	SDL_Joystick *PS3Joystick = nullptr;
+#endif
 #if defined(_IRR_COMPILE_WITH_JOYSTICK_EVENTS_)
 	std::map<SDL_JoystickID, SDL_Gamepad*> gamepads;
 #ifdef _IRR_USE_SDL3

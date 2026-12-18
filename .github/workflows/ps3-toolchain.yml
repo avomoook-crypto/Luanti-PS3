@@ -162,6 +162,7 @@ jobs:
           export PATH="$PS3DEV/ppu/bin:$PS3DEV/bin:$PATH"
           make -C "$RUNNER_TEMP/pthread-emb-ps3/src/platform/psl1ght" \
             install PSL1GHT="$RUNNER_TEMP/PSL1GHT-src" -j"$(nproc)"
+          powerpc64-ps3-elf-gcc-ranlib "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -s "$PS3DEV/portlibs/ppu/lib/libpthread.a"
           test -f "$PS3DEV/portlibs/ppu/include/pthread.h"
 

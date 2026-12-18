@@ -177,6 +177,11 @@ public:
 		//! Sets the new position of the cursor.
 		void setPosition(s32 x, s32 y) override
 		{
+#ifdef _IRR_PS3_PLATFORM_
+			Device->MouseX = x;
+			Device->MouseY = y;
+			return;
+#endif
 #if !defined(__ANDROID__) && !defined(_IRR_EMSCRIPTEN_PLATFORM_)
 			// On Android, this somehow results in a camera jump when enabling
 			// relative mouse mode and it isn't supported anyway.
@@ -220,7 +225,10 @@ public:
 
 		virtual void setRelativeMode(bool relative) override
 		{
-#ifdef _IRR_EMSCRIPTEN_PLATFORM_
+#ifdef _IRR_PS3_PLATFORM_
+			(void)relative;
+			return;
+#elif defined(_IRR_EMSCRIPTEN_PLATFORM_)
 			// Relative mode on the web means asking for a pointer lock,
 			// which the browser will only grant from within an input
 			// event handler. Leave it up to the page embedding the game.
@@ -239,6 +247,9 @@ public:
 		void setActiveIcon(gui::ECURSOR_ICON iconId) override
 		{
 			ActiveIcon = iconId;
+#ifdef _IRR_PS3_PLATFORM_
+			return;
+#endif
 			if (iconId > Cursors.size() || !Cursors[iconId]) {
 				iconId = gui::ECI_NORMAL;
 				if (iconId > Cursors.size() || !Cursors[iconId])

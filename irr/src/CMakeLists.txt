@@ -250,6 +250,22 @@ int main() {}" CHECK_SDL_VERSION)
 		set_target_properties(SDL2::SDL2-static PROPERTIES
 			IMPORTED_LOCATION "${PS3_SDL2_STATIC_LIBRARY}"
 			INTERFACE_INCLUDE_DIRECTORIES "${SDL2_INCLUDE_DIRS}")
+		find_program(PS3_SDL2_CONFIG sdl2-config
+			HINTS "${PS3DEV_ROOT}/portlibs/ppu/bin" NO_DEFAULT_PATH)
+		if(NOT PS3_SDL2_CONFIG)
+			message(FATAL_ERROR "PS3 SDL2 sdl2-config not found; cannot determine PSL1GHT link dependencies")
+		endif()
+		execute_process(COMMAND "${PS3_SDL2_CONFIG}" --static-libs
+			OUTPUT_VARIABLE PS3_SDL2_STATIC_LINK_FLAGS
+			OUTPUT_STRIP_TRAILING_WHITESPACE
+			RESULT_VARIABLE PS3_SDL2_CONFIG_RESULT)
+		if(NOT PS3_SDL2_CONFIG_RESULT EQUAL 0)
+			message(FATAL_ERROR "Could not query PS3 SDL2 static link dependencies")
+		endif()
+		separate_arguments(PS3_SDL2_STATIC_LINK_LIBRARIES UNIX_COMMAND "${PS3_SDL2_STATIC_LINK_FLAGS}")
+		list(REMOVE_ITEM PS3_SDL2_STATIC_LINK_LIBRARIES "-lSDL2")
+		set_target_properties(SDL2::SDL2-static PROPERTIES
+			INTERFACE_LINK_LIBRARIES "${PS3_SDL2_STATIC_LINK_LIBRARIES}")
 	endif()
 endif()
 

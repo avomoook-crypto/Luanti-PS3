@@ -224,8 +224,19 @@ jobs:
           EOF
           # Pre-include PTE's pthread header before Newlib time/sys headers so
           # its POSIX types are selected consistently for this translation unit.
+          cat > "$RUNNER_TEMP/ps3-sqlite-posix-compat.h" <<'EOF'
+          #include <sys/types.h>
+          #include <sys/stat.h>
+          #include <time.h>
+          #include <stddef.h>
+          int ftruncate(int fd, off_t length);
+          int fchown(int fd, uid_t owner, gid_t group);
+          ssize_t readlink(const char *path, char *buffer, size_t buffer_size);
+          int lstat(const char *path, struct stat *buffer);
+          int nanosleep(const struct timespec *request, struct timespec *remaining);
+          EOF
           powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_WAL=1 -DSQLITE_MAX_MMAP_SIZE=0 \
-            -include "$prefix/include/pthread.h" \
+            -include "$prefix/include/pthread.h" -include "$RUNNER_TEMP/ps3-sqlite-posix-compat.h" \
             -I"$prefix/include" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DEFAULT_MEMSTATUS=0 \
             -c "$sqlite_dir/sqlite3.c" -o "$RUNNER_TEMP/sqlite3.o"
           mkdir -p "$prefix/include" "$prefix/lib"

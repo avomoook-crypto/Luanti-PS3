@@ -256,11 +256,17 @@ jobs:
           extern int strcasecmp(const char *, const char *);
           extern char *strdup(const char *);
           extern FILE *fdopen(int, const char *);
+          extern int fileno(FILE *);
+          extern int fseeko(FILE *, off_t, int);
+          extern off_t ftello(FILE *);
+          extern unsigned int arc4random(void);
+          extern void arc4random_buf(void *, size_t);
           EOF
           libzip_cflags="-mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ -I$prefix/include -include $RUNNER_TEMP/libzip-ps3-compat.h"
           cmake -S "$RUNNER_TEMP/libzip" -B "$RUNNER_TEMP/libzip-build" \
             -DCMAKE_TOOLCHAIN_FILE="$toolchain" -DCMAKE_INSTALL_PREFIX="$prefix" \
             -DCMAKE_PREFIX_PATH="$prefix" -DCMAKE_C_FLAGS="$libzip_cflags" \
+            -DHAVE_CLONEFILE=OFF \
             -DBUILD_SHARED_LIBS=OFF -DBUILD_TOOLS=OFF -DBUILD_REGRESS=OFF -DBUILD_EXAMPLES=OFF \
             -DBUILD_DOC=OFF -DENABLE_OPENSSL=OFF -DENABLE_BZIP2=OFF \
             -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF

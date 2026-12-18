@@ -62,6 +62,18 @@ jobs:
           export PYTHON=/usr/bin/python2
           autoreconf -fiv
           ./configure --host=powerpc64-ps3-elf --disable-samples
+          # Mesa's builtin_compiler is a build-time generator executed on this
+          # x86_64 runner, not code that runs on the PS3. Keep RSXGL's library
+          # compiler set to the PPU toolchain, but build this helper natively.
+          mesa_config="$(find "$RUNNER_TEMP/RSXGL" -path '*/configs/current' -print -quit)"
+          test -n "$mesa_config" && test -f "$mesa_config"
+          grep -q '^BUILD_CXX = ' "$mesa_config"
+          sed -i \
+            -e 's|^BUILD_CC = .*|BUILD_CC = gcc|' \
+            -e 's|^BUILD_CXX = .*|BUILD_CXX = g++|' \
+            -e 's|^BUILD_APP_CXX = .*|BUILD_APP_CXX = g++|' \
+            "$mesa_config"
+          grep -E '^BUILD_(CC|CXX|APP_CXX) = ' "$mesa_config"
           make -j"$(nproc)"
           test -f src/library/libEGL.a
           test -f src/library/libGL.a

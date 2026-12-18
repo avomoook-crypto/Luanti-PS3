@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/ps3-toolchain.yml"
       - "cmake/toolchains/ps3dev.cmake"
+      - "cmake/Modules/FindSDL2.cmake"
       - "tests/ps3-toolchain-smoke.cpp"
       - "irr/src/CEGLManager.cpp"
       - "irr/src/CEGLManager.h"

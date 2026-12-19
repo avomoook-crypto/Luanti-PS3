@@ -720,6 +720,7 @@ if(BUILD_CLIENT)
 	target_sources(${PROJECT_NAME} PRIVATE
 		$<TARGET_OBJECTS:EngineCommon>
 		${client_SRCS}
+		$<$<BOOL:${PS3_TARGET}>:${CMAKE_SOURCE_DIR}/src/ps3_compat.cpp>
 		${extra_windows_SRCS}
 	)
 

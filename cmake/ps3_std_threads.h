@@ -8,6 +8,11 @@
 #ifdef __cplusplus
 
 // Block libstdc++'s own (empty/partial) versions of these headers.
+// Newlib may expose SCHED_OTHER as a macro before sched.h declares its enum.
+// Remove that macro so the PS3 pthread/sched headers can declare the enum safely.
+#ifdef SCHED_OTHER
+#undef SCHED_OTHER
+#endif
 #define _GLIBCXX_MUTEX 1
 #define _GLIBCXX_MUTEX_H 1
 #define _GLIBCXX_THREAD 1

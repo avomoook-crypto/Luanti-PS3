@@ -15,6 +15,7 @@ on:
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"
       - "src/CMakeLists.txt"
+      - "src/util/serialize.h"
       - "irr/src/CEGLManager.cpp"
       - "irr/src/CEGLManager.h"
       - "irr/src/CIrrDeviceSDL.cpp"

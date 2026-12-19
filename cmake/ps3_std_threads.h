@@ -1,5 +1,8 @@
 // C++ only. Minimal std::mutex / condition_variable / thread on top of pthread,
 // for a libstdc++ that was built without gthreads (_GLIBCXX_HAS_GTHREADS undefined).
+//
+// v2: no assumptions about the layout of pthread_t (it is a struct on PS3) and
+// no clock_gettime(): timed waits poll with sysUsleep instead of using absolute time.
 #ifndef PS3_STD_THREADS_H
 #define PS3_STD_THREADS_H
 #ifdef __cplusplus
@@ -11,8 +14,6 @@
 #define _GLIBCXX_CONDITION_VARIABLE 1
 
 #include <pthread.h>
-#include <time.h>
-#include <errno.h>
 #include <stdint.h>
 #include <chrono>
 #include <functional>
@@ -24,9 +25,51 @@
 #include <sys/systime.h>   // sysUsleep
 #include <sys/thread.h>    // sysThreadYield
 #else
-#include <sched.h>
 #include <unistd.h>
+#include <sched.h>
 #endif
+
+namespace ps3_thr {
+
+inline void sleep_us(long long us) {
+	if (us <= 0) return;
+#ifdef __PS3__
+	sysUsleep((usecond_t)us);
+#else
+	::usleep((useconds_t)us);
+#endif
+}
+
+inline void yield_now() {
+#ifdef __PS3__
+	sysThreadYield();
+#else
+	sched_yield();
+#endif
+}
+
+// Our own small thread ids, stored in thread-specific data.
+inline pthread_key_t &id_key() { static pthread_key_t k; return k; }
+inline pthread_once_t &id_once() { static pthread_once_t o = PTHREAD_ONCE_INIT; return o; }
+inline void id_make_key() { pthread_key_create(&id_key(), nullptr); }
+inline uintptr_t &id_counter() { static uintptr_t c = 0; return c; }
+inline uintptr_t new_id() { return __atomic_add_fetch(&id_counter(), (uintptr_t)1, __ATOMIC_RELAXED); }
+inline void set_current_id(uintptr_t id) {
+	pthread_once(&id_once(), id_make_key);
+	pthread_setspecific(id_key(), (void *)id);
+}
+inline uintptr_t current_id() {
+	pthread_once(&id_once(), id_make_key);
+	void *v = pthread_getspecific(id_key());
+	if (!v) { // a thread we did not create (e.g. the main thread)
+		uintptr_t id = new_id();
+		pthread_setspecific(id_key(), (void *)id);
+		return id;
+	}
+	return (uintptr_t)v;
+}
+
+} // namespace ps3_thr
 
 namespace std {
 
@@ -61,10 +104,10 @@ public:
 	recursive_mutex(const recursive_mutex &) = delete;
 	recursive_mutex &operator=(const recursive_mutex &) = delete;
 	void lock() {
-		uintptr_t self = (uintptr_t)pthread_self();
+		uintptr_t self = ps3_thr::current_id();
 		if (__atomic_load_n(&count_, __ATOMIC_ACQUIRE) > 0 &&
 				__atomic_load_n(&owner_, __ATOMIC_RELAXED) == self) {
-			__atomic_add_fetch(&count_, 1u, __ATOMIC_ACQ_REL);
+			__atomic_add_fetch(&count_, 1u, __ATOMIC_RELAXED);
 			return;
 		}
 		pthread_mutex_lock(&m_);
@@ -72,10 +115,10 @@ public:
 		__atomic_store_n(&count_, 1u, __ATOMIC_RELEASE);
 	}
 	bool try_lock() noexcept {
-		uintptr_t self = (uintptr_t)pthread_self();
+		uintptr_t self = ps3_thr::current_id();
 		if (__atomic_load_n(&count_, __ATOMIC_ACQUIRE) > 0 &&
 				__atomic_load_n(&owner_, __ATOMIC_RELAXED) == self) {
-			__atomic_add_fetch(&count_, 1u, __ATOMIC_ACQ_REL);
+			__atomic_add_fetch(&count_, 1u, __ATOMIC_RELAXED);
 			return true;
 		}
 		if (pthread_mutex_trylock(&m_) != 0)
@@ -85,7 +128,7 @@ public:
 		return true;
 	}
 	void unlock() {
-		if (__atomic_sub_fetch(&count_, 1u, __ATOMIC_ACQ_REL) == 0) {
+		if (__atomic_sub_fetch(&count_, 1u, __ATOMIC_RELEASE) == 0) {
 			__atomic_store_n(&owner_, (uintptr_t)0, __ATOMIC_RELAXED);
 			pthread_mutex_unlock(&m_);
 		}
@@ -136,37 +179,56 @@ enum class cv_status { no_timeout, timeout };
 
 class condition_variable {
 	pthread_cond_t c_;
+	uintptr_t gen_ = 0; // bumped on every notify; lets timed waits notice a wakeup
+
+	// Timed wait without absolute time: poll in 1 ms steps for a notify.
+	// Returns true if notified, false if the time ran out.
+	bool wait_us(unique_lock<mutex> &lk, long long &remaining_us) {
+		uintptr_t g = __atomic_load_n(&gen_, __ATOMIC_SEQ_CST);
+		lk.unlock();
+		bool notified = false;
+		while (remaining_us > 0) {
+			long long step = remaining_us < 1000 ? remaining_us : 1000;
+			ps3_thr::sleep_us(step);
+			remaining_us -= step;
+			if (__atomic_load_n(&gen_, __ATOMIC_SEQ_CST) != g) {
+				notified = true;
+				break;
+			}
+		}
+		lk.lock();
+		return notified;
+	}
 public:
 	condition_variable() { pthread_cond_init(&c_, nullptr); }
 	~condition_variable() { pthread_cond_destroy(&c_); }
 	condition_variable(const condition_variable &) = delete;
 	condition_variable &operator=(const condition_variable &) = delete;
-	void notify_one() noexcept { pthread_cond_signal(&c_); }
-	void notify_all() noexcept { pthread_cond_broadcast(&c_); }
+
+	void notify_one() noexcept {
+		__atomic_add_fetch(&gen_, (uintptr_t)1, __ATOMIC_SEQ_CST);
+		pthread_cond_signal(&c_);
+	}
+	void notify_all() noexcept {
+		__atomic_add_fetch(&gen_, (uintptr_t)1, __ATOMIC_SEQ_CST);
+		pthread_cond_broadcast(&c_);
+	}
 	void wait(unique_lock<mutex> &lk) { pthread_cond_wait(&c_, lk.mutex()->native_handle()); }
 	template <class Pred>
 	void wait(unique_lock<mutex> &lk, Pred pred) { while (!pred()) wait(lk); }
 
 	template <class Rep, class Period>
 	cv_status wait_for(unique_lock<mutex> &lk, const chrono::duration<Rep, Period> &d) {
-		timespec ts;
-		clock_gettime(CLOCK_REALTIME, &ts);
-		long long ns = chrono::duration_cast<chrono::nanoseconds>(d).count();
-		if (ns < 0) ns = 0;
-		long long total = (long long)ts.tv_nsec + ns % 1000000000LL;
-		ts.tv_sec += (time_t)(ns / 1000000000LL + total / 1000000000LL);
-		ts.tv_nsec = (long)(total % 1000000000LL);
-		int r = pthread_cond_timedwait(&c_, lk.mutex()->native_handle(), &ts);
-		return r == ETIMEDOUT ? cv_status::timeout : cv_status::no_timeout;
+		long long us = chrono::duration_cast<chrono::microseconds>(d).count();
+		return wait_us(lk, us) ? cv_status::no_timeout : cv_status::timeout;
 	}
 	template <class Rep, class Period, class Pred>
 	bool wait_for(unique_lock<mutex> &lk, const chrono::duration<Rep, Period> &d, Pred pred) {
-		auto end = chrono::steady_clock::now() + chrono::duration_cast<chrono::nanoseconds>(d);
+		long long remaining = chrono::duration_cast<chrono::microseconds>(d).count();
 		while (!pred()) {
-			auto now = chrono::steady_clock::now();
-			if (now >= end)
+			if (remaining <= 0)
 				return pred();
-			wait_for(lk, end - now);
+			wait_us(lk, remaining);
 		}
 		return true;
 	}
@@ -175,9 +237,16 @@ public:
 class thread {
 	pthread_t t_;
 	bool joinable_ = false;
+	uintptr_t id_ = 0;
+
+	struct start_data {
+		function<void()> fn;
+		uintptr_t id;
+	};
 	static void *entry(void *p) {
-		std::unique_ptr<function<void()>> fn(static_cast<function<void()> *>(p));
-		(*fn)();
+		std::unique_ptr<start_data> s(static_cast<start_data *>(p));
+		ps3_thr::set_current_id(s->id);
+		s->fn();
 		return nullptr;
 	}
 public:
@@ -195,17 +264,25 @@ public:
 	thread() noexcept = default;
 	template <class F, class... Args>
 	explicit thread(F &&f, Args &&...args) {
-		auto *fn = new function<void()>(bind(std::forward<F>(f), std::forward<Args>(args)...));
-		if (pthread_create(&t_, nullptr, &thread::entry, fn) != 0) {
-			delete fn;
+		const uintptr_t new_thread_id = ps3_thr::new_id();
+		auto *s = new start_data{function<void()>(bind(std::forward<F>(f), std::forward<Args>(args)...)),
+				new_thread_id};
+		pthread_attr_t attr;
+		pthread_attr_init(&attr);
+		pthread_attr_setstacksize(&attr, 1024 * 1024); // default PS3 stacks are small
+		int r = pthread_create(&t_, &attr, &thread::entry, s);
+		pthread_attr_destroy(&attr);
+		if (r != 0) {
+			delete s;
 			throw system_error(make_error_code(errc::resource_unavailable_try_again));
 		}
+		id_ = new_thread_id; // do not touch s here: the new thread may already have freed it
 		joinable_ = true;
 	}
-	thread(thread &&o) noexcept : t_(o.t_), joinable_(o.joinable_) { o.joinable_ = false; }
+	thread(thread &&o) noexcept : t_(o.t_), joinable_(o.joinable_), id_(o.id_) { o.joinable_ = false; }
 	thread &operator=(thread &&o) noexcept {
 		if (joinable_) std::abort();
-		t_ = o.t_; joinable_ = o.joinable_; o.joinable_ = false;
+		t_ = o.t_; joinable_ = o.joinable_; id_ = o.id_; o.joinable_ = false;
 		return *this;
 	}
 	thread(const thread &) = delete;
@@ -214,28 +291,18 @@ public:
 	bool joinable() const noexcept { return joinable_; }
 	void join() { pthread_join(t_, nullptr); joinable_ = false; }
 	void detach() { pthread_detach(t_); joinable_ = false; }
-	id get_id() const noexcept { return joinable_ ? id((uintptr_t)t_) : id(); }
-	static unsigned hardware_concurrency() noexcept { return 2; }  // PS3: 2 PPU hardware threads
+	id get_id() const noexcept { return joinable_ ? id(id_) : id(); }
+	static unsigned hardware_concurrency() noexcept { return 2; } // PS3: 2 PPU hardware threads
 };
 
 namespace this_thread {
-inline thread::id get_id() noexcept { return thread::id((uintptr_t)pthread_self()); }
-inline void yield() noexcept {
-#ifdef __PS3__
-	sysThreadYield();
-#else
-	sched_yield();
-#endif
-}
+inline thread::id get_id() noexcept { return thread::id(ps3_thr::current_id()); }
+inline void yield() noexcept { ps3_thr::yield_now(); }
 template <class Rep, class Period>
 void sleep_for(const chrono::duration<Rep, Period> &d) {
 	long long us = chrono::duration_cast<chrono::microseconds>(d).count();
-	if (us <= 0) { yield(); return; }
-#ifdef __PS3__
-	sysUsleep((u32)us);
-#else
-	::usleep((useconds_t)us);
-#endif
+	if (us <= 0) { ps3_thr::yield_now(); return; }
+	ps3_thr::sleep_us(us);
 }
 template <class Clock, class Dur>
 void sleep_until(const chrono::time_point<Clock, Dur> &tp) { sleep_for(tp - Clock::now()); }

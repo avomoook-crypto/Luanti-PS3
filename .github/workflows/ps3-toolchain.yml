@@ -379,6 +379,13 @@ jobs:
               -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
               "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \
               -o "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
+            # exports.S emits a library-start symbol named cellSysutil. The
+            # preinstalled archive already has that symbol in sprx.o, so give
+            # this supplemental import record its own anchor to avoid a link
+            # collision while retaining its three video FNIDs/stubs.
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-objcopy" \
+              --redefine-sym cellSysutil=cellSysutil_video_extra \
+              "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" \
               "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$sysutil_archive"

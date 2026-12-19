@@ -19,6 +19,9 @@
 /* make sure BYTE_ORDER macros are available */
 #if HAVE_ENDIAN_H
 	#include <endian.h>
+#elif defined(__PS3__)
+	// PSL1GHT's PPU target is big-endian, but Newlib does not provide endian.h.
+	#define BYTE_ORDER 4321
 #elif defined(_WIN32)
 	#define BYTE_ORDER 1234
 #elif defined(__MACH__) && defined(__APPLE__)

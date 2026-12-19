@@ -358,22 +358,29 @@ jobs:
             export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
             echo "Using existing PSL1GHT archive directory: $PSL1GHT_LIBDIR"
 
-            # The container's libsysutil.a has the C wrapper object but its
-            # SPRX import-stub object is incomplete: SDL2's video calls are
-            # therefore unresolved at final link. Rebuild only the assembly
-            # stub object from the official PSL1GHT exports.S (no Newlib C
-            # headers are involved), then add it to the installed archive.
+            # The installed archive already contains the non-video SPRX stubs.
+            # Add ONLY the three video imports required by SDL2, otherwise the
+            # full exports.h creates duplicate definitions for every other API.
             sysutil_src="$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil"
-            test -f "$sysutil_src/exports.h"
-            test -f "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S"
+            stub_include="$RUNNER_TEMP/ps3-sysutil-video-stubs"
+            mkdir -p "$stub_include"
+            cat > "$stub_include/exports.h" <<'EOF'
+          #ifndef __EXPORTS_H__
+          #define __EXPORTS_H__
+          EXPORT(videoGetResolution, 0xe558748d);
+          EXPORT(videoConfigure, 0x0bae8772);
+          EXPORT(videoGetState, 0x887572d5);
+          #endif
+          EOF
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \
               -mregnames -mcpu=cell -Wa,-mcell \
+              -I"$stub_include" \
               -I"$sysutil_src" \
               -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
               "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \
-              -o "$RUNNER_TEMP/ps3-sysutil-sprx.o"
+              -o "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" \
-              "$RUNNER_TEMP/ps3-sysutil-sprx.o"
+              "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$sysutil_archive"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \
               grep -E 'videoGetState|videoGetResolution|videoConfigure'

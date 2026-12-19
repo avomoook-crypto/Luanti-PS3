@@ -46,8 +46,13 @@ set(CMAKE_RANLIB "${PS3_PPU_RANLIB}" CACHE FILEPATH "PS3 PPU ranlib")
 # does not exercise any of them.
 set(PS3_PPU_MACHDEP "-mcpu=cell -mhard-float -fmodulo-sched -ffunction-sections -fdata-sections")
 set(PS3_PPU_PORTLIBS_INCLUDE "-I${PS3DEV_ROOT}/portlibs/ppu/include")
-set(CMAKE_C_FLAGS_INIT "${PS3_PPU_MACHDEP} -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ ${PS3_PPU_PORTLIBS_INCLUDE}")
-set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX11_USE_C99_STDIO ${PS3_PPU_PORTLIBS_INCLUDE}")
+set(PS3_COMPAT_HEADER "${CMAKE_CURRENT_LIST_DIR}/../ps3_compat.h")
+if(NOT EXISTS "${PS3_COMPAT_HEADER}")
+  message(FATAL_ERROR "Missing PS3 compatibility header: ${PS3_COMPAT_HEADER}")
+endif()
+set(CMAKE_C_FLAGS_INIT "${PS3_PPU_MACHDEP} -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ ${PS3_PPU_PORTLIBS_INCLUDE} -include ${PS3_COMPAT_HEADER}")
+set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D_ANSI_SOURCE -D__PS3__ -D__PSL1GHT__ -D_GLIBCXX11_USE_C99_STDIO ${PS3_PPU_PORTLIBS_INCLUDE} -include ${PS3_COMPAT_HEADER}")
+
 
 # PSL1GHT applications link against these system libraries after the
 # application objects. Keep the flags in the C++ standard libraries tail so

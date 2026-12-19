@@ -17,6 +17,8 @@ on:
       - "src/porting.h"
       - "src/porting.cpp"
       - "src/filesys.cpp"
+      - "src/ps3_compat.cpp"
+      - "src/util/string.cpp"
       - "src/network/address.cpp"
       - "src/network/socket.cpp"
       - "cmake/ps3_poll.h"
@@ -237,11 +239,15 @@ jobs:
           #include <sys/types.h>
           #include <sys/stat.h>
           #include <time.h>
+          #include <sys/time.h>
           #include <stddef.h>
           int ftruncate(int fd, off_t length);
+          int fchmod(int fd, mode_t mode);
           int fchown(int fd, uid_t owner, gid_t group);
+          uid_t geteuid(void);
           ssize_t readlink(const char *path, char *buffer, size_t buffer_size);
           int lstat(const char *path, struct stat *buffer);
+          int utimes(const char *path, const struct timeval times[2]);
           int nanosleep(const struct timespec *request, struct timespec *remaining);
           EOF
           powerpc64-ps3-elf-gcc -O2 -D_ANSI_SOURCE -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_WAL=1 -DSQLITE_MAX_MMAP_SIZE=0 \
@@ -262,6 +268,16 @@ jobs:
           #include <stdlib.h>
           #include <string.h>
           #include <sys/types.h>
+          #include <sys/stat.h>
+          #include <sys/time.h>
+          #include <time.h>
+          extern int fchmod(int, mode_t);
+          extern int fchown(int, uid_t, gid_t);
+          extern uid_t geteuid(void);
+          extern int utimes(const char *, const struct timeval [2]);
+          extern int nanosleep(const struct timespec *, struct timespec *);
+          extern int lstat(const char *, struct stat *);
+          extern ssize_t readlink(const char *, char *, size_t);
           extern int strcasecmp(const char *, const char *);
           extern char *strdup(const char *);
           extern FILE *fdopen(int, const char *);

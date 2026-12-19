@@ -1,6 +1,16 @@
 #ifndef LUANTI_PS3_COMPAT_H
 #define LUANTI_PS3_COMPAT_H
 
+/*
+ * PS3 portlibs supplies pthread-emb. Newlib's sys/types.h otherwise imports
+ * its own sys/_pthreadtypes.h before pthread-emb's pthread.h is included,
+ * producing conflicting pthread_t/mutex/condition types and sched_param.
+ * Keep Newlib from declaring its competing pthread types on this target.
+ */
+#ifndef _SYS__PTHREADTYPES_H_
+#define _SYS__PTHREADTYPES_H_
+#endif
+
 #include <time.h>
 
 /* Newlib hides the POSIX timezone initializer under _ANSI_SOURCE. */

@@ -263,6 +263,27 @@ jobs:
           # Newlib does not implement. Luanti needs only the older libzip API,
           # so use 1.9.2 and expose the POSIX prototypes hidden by _ANSI_SOURCE.
           git clone --depth 1 --branch v1.9.2 https://github.com/nih-at/libzip.git "$RUNNER_TEMP/libzip"
+          # Newlib defines st_mtime as an alias for st_mtim.tv_sec. Keep that
+          # alias enabled for struct stat, but rename libzip's local zip_stat_t
+          # variable that accidentally uses the same token.
+          python3 - "$RUNNER_TEMP/libzip/lib/zip_close.c" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          old = """                zip_stat_t st_mtime;
+                          zip_stat_init(&st_mtime);
+                          st_mtime.valid = ZIP_STAT_MTIME;
+                          st_mtime.mtime = de->last_mod;
+                          if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
+          new = """                zip_stat_t zip_stat_mtime;
+                          zip_stat_init(&zip_stat_mtime);
+                          zip_stat_mtime.valid = ZIP_STAT_MTIME;
+                          zip_stat_mtime.mtime = de->last_mod;
+                          if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &zip_stat_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
+          if source.count(old) != 1:
+              raise SystemExit("Unexpected libzip zip_close.c layout; refusing unsafe patch")
+          path.write_text(source.replace(old, new, 1))
+          PY
           cat > "$RUNNER_TEMP/libzip-ps3-compat.h" <<'EOF'
           #include <stdio.h>
           #include <stdlib.h>
@@ -271,12 +292,6 @@ jobs:
           #include <sys/stat.h>
           #include <sys/time.h>
           #include <time.h>
-          /* Newlib may map stat's st_mtime token to st_mtim.tv_sec.
-             libzip also has a zip_stat_t member named st_mtime, so undo
-             that macro after system headers to keep libzip identifiers intact. */
-          #ifdef st_mtime
-          #undef st_mtime
-          #endif
           extern int fchmod(int, mode_t);
           extern int fchown(int, uid_t, gid_t);
           extern uid_t geteuid(void);

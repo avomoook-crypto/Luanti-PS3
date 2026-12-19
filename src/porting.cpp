@@ -629,6 +629,56 @@ bool setSystemPaths()
 }
 
 
+//// PlayStation 3
+#elif defined(__PS3__)
+
+bool setSystemPaths()
+{
+	// A PSL1GHT homebrew process is not launched from a Unix login shell, so
+	// HOME is not guaranteed to exist. The generic Unix path setup calls
+	// getHomeOrFail(), which can abort before Luanti gets as far as creating
+	// its user directory.
+	//
+	// Prefer the process working directory when it contains the installed
+	// share tree. Fall back to the PS3 title's known USRDIR if the launcher
+	// supplied a different working directory.
+	std::vector<std::string> share_candidates;
+	char cwd[PATH_MAX] = {};
+	if (getCurrentWorkingDir(cwd, sizeof(cwd)))
+		share_candidates.emplace_back(cwd);
+
+	const std::string static_sharedir = STATIC_SHAREDIR;
+	if (!static_sharedir.empty())
+		share_candidates.push_back(static_sharedir);
+
+	share_candidates.emplace_back("/dev_hdd0/game/LUAN00001/USRDIR");
+
+	bool found_share = false;
+	for (const std::string &candidate : share_candidates) {
+		if (fs::IsDir(candidate + DIR_DELIM "builtin")) {
+			path_share = candidate;
+			found_share = true;
+			break;
+		}
+	}
+
+	if (!found_share) {
+		FATAL_ERROR("Could not find Luanti's builtin data directory in the PS3 USRDIR");
+		return false;
+	}
+
+	auto user_path_env = getUserPathEnvVar();
+	if (user_path_env) {
+		path_user = std::move(user_path_env.value());
+	} else {
+		// Keep save data and settings in this title's writable install area.
+		path_user = "/dev_hdd0/game/LUAN00001/USRDIR/user";
+	}
+
+	return true;
+}
+
+
 #else
 
 bool setSystemPaths()

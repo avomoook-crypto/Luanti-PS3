@@ -89,6 +89,24 @@ void Address::Resolve(const char *name, Address *fallback)
 		return;
 	}
 
+#if defined(__PS3__)
+	/*
+	 * PSL1GHT's Newlib does not expose getaddrinfo/addrinfo. Resolve IPv4
+	 * through the older BSD resolver API instead. IPv6 remains represented
+	 * by Address, but hostname resolution on this target is IPv4-only.
+	 */
+	struct hostent *resolved = gethostbyname(name);
+	if (!resolved || resolved->h_addrtype != AF_INET ||
+			resolved->h_length != (int)sizeof(m_address.ipv4) ||
+			!resolved->h_addr_list || !resolved->h_addr_list[0])
+		throw ResolveError("IPv4 hostname resolution failed");
+
+	m_addr_family = AF_INET;
+	memcpy(&m_address.ipv4, resolved->h_addr_list[0],
+		sizeof(m_address.ipv4));
+	if (fallback)
+		*fallback = Address();
+#else
 	const auto &copy_from_ai = [] (const struct addrinfo *ai, Address *to) {
 		if (ai->ai_family == AF_INET) {
 			struct sockaddr_in *t = (struct sockaddr_in *)ai->ai_addr;
@@ -132,6 +150,7 @@ void Address::Resolve(const char *name, Address *fallback)
 	}
 
 	freeaddrinfo(resolved);
+#endif
 }
 
 // IP address -> textual representation

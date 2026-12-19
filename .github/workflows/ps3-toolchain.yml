@@ -59,7 +59,7 @@ jobs:
           # Bullseye main/updates still provide the dependency needed by nvidia-cg-toolkit.
           apt-get update -o Acquire::Check-Valid-Until=false
           wget -q https://archive.debian.org/debian/pool/main/libx/libxml2/python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb
-          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync libgmp-dev libssl-dev zlib1g-dev unzip
+          apt-get install -y python-is-python2 ./python-libxml2_2.9.4+dfsg1-7+deb10u4_amd64.deb xutils-dev autotools-dev autoconf automake libtool pkg-config nvidia-cg-toolkit xxd rsync libgmp-dev libssl-dev zlib1g-dev libelf-dev unzip
           echo "PS3DEV=${PS3DEV:-/usr/local/ps3dev}"
           test -x "${PS3DEV:-/usr/local/ps3dev}/ppu/bin/powerpc64-ps3-elf-g++"
 
@@ -349,9 +349,27 @@ jobs:
           export PSL1GHT="$PS3DEV"
           export PKG_CONFIG_LIBDIR="$PS3DEV/portlibs/ppu/lib/pkgconfig:$PS3DEV/ppu/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
-          # Rebuild PSL1GHT's sysutil import stubs from the checked-out SDK
-          # source. The preinstalled libsysutil.a in this container lacks the
-          # video imports required by SDL2's PSL1GHT backend.
+          # Rebuild PSL1GHT's sysutil import stubs from the checked-out SDK.
+          # Put Newlib's sysroot headers before PSL1GHT's compatibility headers:
+          # Newlib sys/types.h includes <sys/select.h>, and the PSL1GHT header
+          # shadows that header unless the sysroot is explicitly first.
+          sysutil_makefile="$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil/Makefile"
+          test -f "$sysutil_makefile"
+          python3 - "$sysutil_makefile" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          source, count = re.subn(
+              r"(?m)^CFLAGS[ \\t]*:=[ \\t]*",
+              "CFLAGS := -I$(PS3DEV)/ppu/powerpc64-ps3-elf/include -D_BSD_SOURCE ",
+              source,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not locate libsysutil CFLAGS; refusing unsafe SDK patch")
+          path.write_text(source)
+          PY
+          grep -n '^CFLAGS' "$sysutil_makefile"
           make -C "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil" install \
             PSL1GHT="$RUNNER_TEMP/PSL1GHT-src"
           sysutil_archive="$PS3DEV/ppu/lib/libsysutil.a"
@@ -405,9 +423,11 @@ jobs:
           fi
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" -j"$(nproc)"
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" install
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sprxlinker" -j"$(nproc)"
+          make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sprxlinker" install
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" -j"$(nproc)"
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg" install
-          for tool in make_self_npdrm package_finalize sfo pkg; do
+          for tool in make_self_npdrm package_finalize sprxlinker sfo pkg; do
             test -x "$PS3DEV/bin/$tool"
           done
           test -f "$PS3DEV/bin/sfo.xml"
@@ -425,6 +445,13 @@ jobs:
           test -x "$stage/luanti"
           cp -a "$stage/." "$pkgroot/USRDIR/"
           powerpc64-ps3-elf-strip "$stage/luanti" -o "$RUNNER_TEMP/luanti-stripped.elf"
+          # PSL1GHT requires the ELF's PS3 import stubs to be SPRX-linked before
+          # make_self_npdrm. Validate the required sections before modifying it.
+          elf_sections="$(powerpc64-ps3-elf-readelf -SW "$RUNNER_TEMP/luanti-stripped.elf")"
+          for section in .sys_proc_prx_param .lib.stub .rodata.sceFNID .opd; do
+            printf '%s\\n' "$elf_sections" | grep -F "$section" >/dev/null
+          done
+          "$PS3DEV/bin/sprxlinker" "$RUNNER_TEMP/luanti-stripped.elf"
           "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
           rm -f "$pkgroot/USRDIR/luanti"
           "$PS3DEV/bin/sfo" --title "Luanti" --appid "$APPID" -f "$PS3DEV/bin/sfo.xml" "$pkgroot/PARAM.SFO"

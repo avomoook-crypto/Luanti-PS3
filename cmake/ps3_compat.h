@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 void tzset(void);
+int strcasecmp(const char *left, const char *right);
 #ifdef __cplusplus
 }
 #endif

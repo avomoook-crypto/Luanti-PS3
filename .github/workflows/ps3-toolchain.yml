@@ -357,6 +357,25 @@ jobs:
           if [ -n "$sysutil_archive" ]; then
             export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
             echo "Using existing PSL1GHT archive directory: $PSL1GHT_LIBDIR"
+
+            # The container's libsysutil.a has the C wrapper object but its
+            # SPRX import-stub object is incomplete: SDL2's video calls are
+            # therefore unresolved at final link. Rebuild only the assembly
+            # stub object from the official PSL1GHT exports.S (no Newlib C
+            # headers are involved), then add it to the installed archive.
+            sysutil_src="$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil"
+            test -f "$sysutil_src/exports.h"
+            test -f "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \
+              -I"$sysutil_src" \
+              -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
+              "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \
+              -o "$RUNNER_TEMP/ps3-sysutil-sprx.o"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" \
+              "$RUNNER_TEMP/ps3-sysutil-sprx.o"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$sysutil_archive"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \
+              grep -E 'videoGetState|videoGetResolution|videoConfigure'
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"
           fi

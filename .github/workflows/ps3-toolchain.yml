@@ -16,6 +16,8 @@ on:
       - "cmake/ps3_std_threads.h"
       - "src/porting.h"
       - "src/network/address.cpp"
+      - "src/network/socket.cpp"
+      - "cmake/ps3_poll.h"
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"
       - "src/CMakeLists.txt"

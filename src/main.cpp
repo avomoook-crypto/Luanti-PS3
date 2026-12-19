@@ -3,6 +3,10 @@
 // Copyright (C) 2010-2013 celeron55, Perttu Ahola <celeron55@gmail.com>
 
 #include <map>
+#if defined(__PS3__)
+	#include <fcntl.h>
+	#include <unistd.h>
+#endif
 #include "irrlichttypes_bloated.h"
 #include "chat_interface.h"
 #include "debug.h"
@@ -130,15 +134,37 @@ static FileLogOutput file_log_output;
 
 static OptionList allowed_options;
 
+#if defined(__PS3__)
+static void ps3_boot_mark(const char *message)
+{
+	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
+		O_WRONLY | O_CREAT | O_APPEND, 0666);
+	if (fd < 0)
+		return;
+	size_t len = 0;
+	while (message[len] != '\0')
+		++len;
+	(void)::write(fd, message, len);
+	(void)::write(fd, "\n", 1);
+	(void)::close(fd);
+}
+#endif
+
 int main(int argc, char *argv[])
 {
 	int retval;
+#if defined(__PS3__)
+	ps3_boot_mark("01 main entered");
+#endif
 	debug_set_exception_handler();
 
 	g_logger.registerThread("Main");
 	g_logger.addOutputMaxLevel(&stderr_output, LL_ACTION);
 
 	porting::osSpecificInit();
+#if defined(__PS3__)
+	ps3_boot_mark("02 osSpecificInit complete");
+#endif
 
 	int non_test_argc = get_non_test_argc(argc, argv);
 
@@ -166,6 +192,9 @@ int main(int argc, char *argv[])
 
 	if (!setup_log_params(cmd_args))
 		return 1;
+#if defined(__PS3__)
+	ps3_boot_mark("03 logging setup complete");
+#endif
 
 	if (cmd_args.getFlag("debugger")) {
 		if (!use_debugger(argc, argv))
@@ -186,7 +215,13 @@ int main(int argc, char *argv[])
 	}
 
 	porting::signal_handler_init();
+#if defined(__PS3__)
+	ps3_boot_mark("04 before initializePaths");
+#endif
 	porting::initializePaths();
+#if defined(__PS3__)
+	ps3_boot_mark("05 initializePaths complete");
+#endif
 
 	if (!create_userdata_path()) {
 		errorstream << "Cannot create user data directory" << std::endl;
@@ -194,6 +229,9 @@ int main(int argc, char *argv[])
 	}
 
 	// List gameids if requested
+#if defined(__PS3__)
+	ps3_boot_mark("06 userdata path created");
+#endif
 	if (cmd_args.exists("gameid") && cmd_args.get("gameid") == "list") {
 		list_game_ids();
 		return 0;
@@ -217,6 +255,9 @@ int main(int argc, char *argv[])
 
 	if (!init_common(cmd_args, argc, argv))
 		return 1;
+#if defined(__PS3__)
+	ps3_boot_mark("07 init_common complete");
+#endif
 
 	if (g_settings->getBool("enable_console"))
 		porting::attachOrCreateConsole();
@@ -290,6 +331,7 @@ int main(int argc, char *argv[])
 		return run_dedicated_server(game_params, cmd_args) ? 0 : 1;
 
 #if CHECK_CLIENT_BUILD()
+	ps3_boot_mark("08 entering ClientLauncher");
 	retval = ClientLauncher().run(game_params, cmd_args) ? 0 : 1;
 #else
 	retval = 0;

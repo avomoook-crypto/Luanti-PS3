@@ -737,10 +737,16 @@ bool Settings::getGroupNoEx(const std::string &name, Settings *&val) const
 
 bool Settings::getNoEx(const std::string &name, std::string &val) const
 {
+	// Missing optional settings are a normal case. Check first instead of
+	// relying on exceptions for the usual "not found" path.
+	if (!exists(name))
+		return false;
+
 	try {
 		val = get(name);
 		return true;
 	} catch (SettingNotFoundException &e) {
+		// The setting may have been removed or may refer to a group.
 		return false;
 	}
 }

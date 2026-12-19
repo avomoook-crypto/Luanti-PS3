@@ -42,8 +42,15 @@
 
 	#define SLEEP_ACCURACY_US 200
 
+#ifdef __PS3__
+	// PSL1GHT exposes the LV2 microsecond sleep syscall through sys/systime.h.
+	#include <sys/systime.h>
+	#define sleep_ms(x) sysUsleep((u32)(x) * 1000)
+	#define sleep_us(x) sysUsleep((u32)(x))
+#else
 	#define sleep_ms(x) usleep((x)*1000)
 	#define sleep_us(x) usleep(x)
+#endif
 #endif
 
 #ifdef _MSC_VER

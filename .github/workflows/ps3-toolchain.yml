@@ -271,15 +271,15 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
           old = """                zip_stat_t st_mtime;
-                          zip_stat_init(&st_mtime);
-                          st_mtime.valid = ZIP_STAT_MTIME;
-                          st_mtime.mtime = de->last_mod;
-                          if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
+                zip_stat_init(&st_mtime);
+                st_mtime.valid = ZIP_STAT_MTIME;
+                st_mtime.mtime = de->last_mod;
+                if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
           new = """                zip_stat_t zip_stat_mtime;
-                          zip_stat_init(&zip_stat_mtime);
-                          zip_stat_mtime.valid = ZIP_STAT_MTIME;
-                          zip_stat_mtime.mtime = de->last_mod;
-                          if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &zip_stat_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
+                zip_stat_init(&zip_stat_mtime);
+                zip_stat_mtime.valid = ZIP_STAT_MTIME;
+                zip_stat_mtime.mtime = de->last_mod;
+                if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &zip_stat_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
           if source.count(old) != 1:
               raise SystemExit("Unexpected libzip zip_close.c layout; refusing unsafe patch")
           path.write_text(source.replace(old, new, 1))

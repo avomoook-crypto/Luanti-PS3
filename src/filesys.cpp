@@ -4,7 +4,9 @@
 
 #include "filesys.h"
 #include "util/string.h"
+#ifndef __PS3__
 #include <filesystem>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -472,10 +474,92 @@ bool CopyFileContents(const std::string &source, const std::string &target)
  * portable implementations *
  ****************************/
 
+#ifdef __PS3__
+namespace {
+
+// POSIX recursive deletion for PSL1GHT/Newlib, which has no C++17
+// <filesystem>. lstat() is intentional: symlinks are unlinked, never traversed.
+bool RecursiveDeletePS3(const std::string &path)
+{
+	struct stat st{};
+	if (lstat(path.c_str(), &st) != 0) {
+		if (errno == ENOENT)
+			return true;
+		errorstream << "RecursiveDelete: Failed to inspect \"" << path
+				<< "\": " << strerror(errno) << std::endl;
+		return false;
+	}
+
+	if ((st.st_mode & S_IFMT) != S_IFDIR) {
+		if (unlink(path.c_str()) == 0 || errno == ENOENT)
+			return true;
+		errorstream << "RecursiveDelete: Failed to unlink \"" << path
+				<< "\": " << strerror(errno) << std::endl;
+		return false;
+	}
+
+	DIR *dir = opendir(path.c_str());
+	if (!dir) {
+		errorstream << "RecursiveDelete: Failed to open directory \"" << path
+				<< "\": " << strerror(errno) << std::endl;
+		return false;
+	}
+
+	bool ok = true;
+	int read_error = 0;
+	for (;;) {
+		errno = 0;
+		struct dirent *entry = readdir(dir);
+		if (!entry) {
+			read_error = errno;
+			break;
+		}
+		if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, ".."))
+			continue;
+		std::string child = path;
+		if (child.empty() || child.back() != DIR_DELIM_CHAR)
+			child += DIR_DELIM;
+		child += entry->d_name;
+		if (!RecursiveDeletePS3(child)) {
+			ok = false;
+			break;
+		}
+	}
+	closedir(dir);
+
+	if (read_error != 0) {
+		errorstream << "RecursiveDelete: Failed to read directory \"" << path
+				<< "\": " << strerror(read_error) << std::endl;
+		ok = false;
+	}
+	if (!ok)
+		return false;
+	if (rmdir(path.c_str()) == 0 || errno == ENOENT)
+		return true;
+	errorstream << "RecursiveDelete: Failed to remove directory \"" << path
+			<< "\": " << strerror(errno) << std::endl;
+	return false;
+}
+
+} // namespace
+#endif
+
 bool RecursiveDelete(const std::string &path)
 {
 	assert(IsPathAbsolute(path));
 
+#ifdef __PS3__
+	// Never allow a recursive-delete request to remove the filesystem root.
+	std::string normalized = path;
+	while (normalized.size() > 1 && normalized.back() == DIR_DELIM_CHAR)
+		normalized.pop_back();
+	if (normalized == DIR_DELIM) {
+		errorstream << "RecursiveDelete: Refusing to delete filesystem root" << std::endl;
+		return false;
+	}
+	infostream << "Recursively deleting \"" << normalized << "\""<< std::endl;
+	return RecursiveDeletePS3(normalized);
+#else
 	std::filesystem::path p;
 	try {
 		// On Windows, this throws if `path` is not valid UTF-8.
@@ -490,13 +574,6 @@ bool RecursiveDelete(const std::string &path)
 
 	// A dangling symlink still counts as existing and will be removed below.
 	auto status = std::filesystem::symlink_status(p, ec);
-
-	// If the file does not exist, `status` will have type `not_found` and
-	// `ec` may or may not be set. So we must check the status type first.
-	//
-	// Note that we can't use std::filesystem::exists(status) here, because
-	// if a genuine error occurs (such as access denied or out-of-memory),
-	// status will have type `none`, and `exists()` returns false for that.
 	if (status.type() == std::filesystem::file_type::not_found)
 		return true;
 
@@ -506,9 +583,7 @@ bool RecursiveDelete(const std::string &path)
 		return false;
 	}
 
-	infostream << "Recursively deleting \"" << path << "\"" << std::endl;
-
-	// Deletes symlinks instead of following them.
+	infostream << "Recursively deleting \"" << path << "\""<< std::endl;
 	std::filesystem::remove_all(p, ec);
 	if (ec) {
 		errorstream << "RecursiveDelete: Failed to delete \"" << path
@@ -516,6 +591,7 @@ bool RecursiveDelete(const std::string &path)
 		return false;
 	}
 	return true;
+#endif
 }
 
 void GetRecursiveDirs(std::vector<std::string> &dirs, const std::string &dir)
@@ -829,6 +905,7 @@ std::string AbsolutePath(const std::string &path)
 #endif
 	if (!abs_path)
 		return "";
+#ifdef _WIN32
 	std::filesystem::path absolute_path(abs_path, std::filesystem::path::format::native_format);
 	free(abs_path);
 
@@ -838,6 +915,14 @@ std::string AbsolutePath(const std::string &path)
 	while (abs_path_str.length() > root_string.length() && IsDirDelimiter(abs_path_str.back()))
 		abs_path_str.pop_back();
 	return abs_path_str;
+#else
+	std::string abs_path_str(abs_path);
+	free(abs_path);
+	// POSIX absolute paths have '/' as their root component.
+	while (abs_path_str.length() > 1 && IsDirDelimiter(abs_path_str.back()))
+		abs_path_str.pop_back();
+	return abs_path_str;
+#endif
 }
 
 std::string AbsolutePathPartial(const std::string &path)

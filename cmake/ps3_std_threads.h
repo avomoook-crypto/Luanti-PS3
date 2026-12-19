@@ -23,6 +23,7 @@
 #define _GLIBCXX_MUTEX_H 1
 #define _GLIBCXX_THREAD 1
 #define _GLIBCXX_CONDITION_VARIABLE 1
+#define _GLIBCXX_SHARED_MUTEX 1
 
 #include <pthread.h>
 #include <stdint.h>
@@ -106,6 +107,24 @@ public:
 };
 
 // Implemented by hand so we do not depend on PTHREAD_MUTEX_RECURSIVE support.
+
+ // A conservative shared mutex for the PS3 pthread port. Readers are serialized
+ // as well as writers, preserving correctness without relying on pthread_rwlock_t.
+ class shared_mutex {
+  pthread_mutex_t m_;
+ public:
+  shared_mutex() noexcept { pthread_mutex_init(&m_, nullptr); }
+  ~shared_mutex() { pthread_mutex_destroy(&m_); }
+  shared_mutex(const shared_mutex &) = delete;
+  shared_mutex &operator=(const shared_mutex &) = delete;
+  void lock() { pthread_mutex_lock(&m_); }
+  bool try_lock() noexcept { return pthread_mutex_trylock(&m_) == 0; }
+  void unlock() { pthread_mutex_unlock(&m_); }
+  void lock_shared() { lock(); }
+  bool try_lock_shared() noexcept { return try_lock(); }
+  void unlock_shared() { unlock(); }
+ };
+
 class recursive_mutex {
 	pthread_mutex_t m_;
 	uintptr_t owner_ = 0;
@@ -185,6 +204,36 @@ public:
 	explicit operator bool() const noexcept { return owns_; }
 	M *mutex() const noexcept { return m_; }
 	void swap(unique_lock &o) noexcept { std::swap(m_, o.m_); std::swap(owns_, o.owns_); }
+};
+
+
+template <class M>
+class shared_lock {
+ M *m_ = nullptr;
+ bool owns_ = false;
+public:
+ shared_lock() noexcept = default;
+ explicit shared_lock(M &m) : m_(&m), owns_(true) { m_->lock_shared(); }
+ shared_lock(M &m, defer_lock_t) noexcept : m_(&m) {}
+ shared_lock(M &m, try_to_lock_t) : m_(&m), owns_(m.try_lock_shared()) {}
+ shared_lock(M &m, adopt_lock_t) noexcept : m_(&m), owns_(true) {}
+ shared_lock(shared_lock &&o) noexcept : m_(o.m_), owns_(o.owns_) { o.m_ = nullptr; o.owns_ = false; }
+ shared_lock &operator=(shared_lock &&o) {
+  if (owns_) m_->unlock_shared();
+  m_ = o.m_; owns_ = o.owns_; o.m_ = nullptr; o.owns_ = false;
+  return *this;
+ }
+ ~shared_lock() { if (owns_) m_->unlock_shared(); }
+ shared_lock(const shared_lock &) = delete;
+ shared_lock &operator=(const shared_lock &) = delete;
+ void lock() { m_->lock_shared(); owns_ = true; }
+ bool try_lock() { owns_ = m_->try_lock_shared(); return owns_; }
+ void unlock() { m_->unlock_shared(); owns_ = false; }
+ M *release() noexcept { M *r = m_; m_ = nullptr; owns_ = false; return r; }
+ bool owns_lock() const noexcept { return owns_; }
+ explicit operator bool() const noexcept { return owns_; }
+ M *mutex() const noexcept { return m_; }
+ void swap(shared_lock &o) noexcept { std::swap(m_, o.m_); std::swap(owns_, o.owns_); }
 };
 
 // Minimal std::once_flag / std::call_once built on the pthread mutex above.
@@ -267,6 +316,88 @@ public:
 		}
 		return true;
 	}
+};
+
+
+class condition_variable_any {
+ pthread_mutex_t m_;
+ pthread_cond_t c_;
+ uintptr_t generation_ = 0;
+public:
+ condition_variable_any() {
+  pthread_mutex_init(&m_, nullptr);
+  pthread_cond_init(&c_, nullptr);
+ }
+ ~condition_variable_any() {
+  pthread_cond_destroy(&c_);
+  pthread_mutex_destroy(&m_);
+ }
+ condition_variable_any(const condition_variable_any &) = delete;
+ condition_variable_any &operator=(const condition_variable_any &) = delete;
+ void notify_one() noexcept {
+  pthread_mutex_lock(&m_);
+  __atomic_add_fetch(&generation_, (uintptr_t)1, __ATOMIC_SEQ_CST);
+  pthread_cond_signal(&c_);
+  pthread_mutex_unlock(&m_);
+ }
+ void notify_all() noexcept {
+  pthread_mutex_lock(&m_);
+  __atomic_add_fetch(&generation_, (uintptr_t)1, __ATOMIC_SEQ_CST);
+  pthread_cond_broadcast(&c_);
+  pthread_mutex_unlock(&m_);
+ }
+ template <class Lock>
+ void wait(Lock &lk) {
+  pthread_mutex_lock(&m_);
+  lk.unlock();
+  pthread_cond_wait(&c_, &m_);
+  pthread_mutex_unlock(&m_);
+  lk.lock();
+ }
+ template <class Lock, class Pred>
+ void wait(Lock &lk, Pred pred) {
+  while (!pred()) wait(lk);
+ }
+ template <class Lock, class Rep, class Period>
+ cv_status wait_for(Lock &lk, const chrono::duration<Rep, Period> &d) {
+  long long remaining = chrono::duration_cast<chrono::microseconds>(d).count();
+  pthread_mutex_lock(&m_);
+  uintptr_t g = __atomic_load_n(&generation_, __ATOMIC_SEQ_CST);
+  lk.unlock();
+  pthread_mutex_unlock(&m_);
+  while (remaining > 0 && __atomic_load_n(&generation_, __ATOMIC_SEQ_CST) == g) {
+   long long step = remaining < 1000 ? remaining : 1000;
+   ps3_thr::sleep_us(step);
+   remaining -= step;
+  }
+  bool notified = __atomic_load_n(&generation_, __ATOMIC_SEQ_CST) != g;
+  lk.lock();
+  if (!notified)
+   notified = __atomic_load_n(&generation_, __ATOMIC_SEQ_CST) != g;
+  return notified ? cv_status::no_timeout : cv_status::timeout;
+ }
+ template <class Lock, class Rep, class Period, class Pred>
+ bool wait_for(Lock &lk, const chrono::duration<Rep, Period> &d, Pred pred) {
+  auto deadline = chrono::steady_clock::now() + d;
+  while (!pred()) {
+   auto now = chrono::steady_clock::now();
+   if (now >= deadline) return pred();
+   wait_for(lk, deadline - now);
+  }
+  return true;
+ }
+ template <class Lock, class Clock, class Duration>
+ cv_status wait_until(Lock &lk, const chrono::time_point<Clock, Duration> &tp) {
+  return wait_for(lk, tp - Clock::now());
+ }
+ template <class Lock, class Clock, class Duration, class Pred>
+ bool wait_until(Lock &lk, const chrono::time_point<Clock, Duration> &tp, Pred pred) {
+  while (!pred()) {
+   if (Clock::now() >= tp) return pred();
+   wait_until(lk, tp);
+  }
+  return true;
+ }
 };
 
 class thread {

@@ -301,6 +301,14 @@ public:
 	static unsigned hardware_concurrency() noexcept { return 2; } // PS3: 2 PPU hardware threads
 };
 
+// std::thread::id is used as an unordered_map key by Luanti.
+template <>
+struct hash<thread::id> {
+	size_t operator()(const thread::id &id) const noexcept {
+		return static_cast<size_t>(id.value());
+	}
+};
+
 // Match the standard library's stream support for std::thread::id.
 // Luanti prints the current thread id in its assertion diagnostics.
 template <class CharT, class Traits>

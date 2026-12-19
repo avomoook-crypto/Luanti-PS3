@@ -20,6 +20,9 @@
 
 #if defined(__PS3__)
 	#include <cstdint>
+	#include <cstring>
+	#include <string.h>
+	#include <strings.h>
 #elif !defined(_WIN32)
 	#include <iconv.h>
 #else

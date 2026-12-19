@@ -1,0 +1,66 @@
+#ifndef LUANTI_PS3_COMPAT_H
+#define LUANTI_PS3_COMPAT_H
+
+/*
+ * Compatibility definitions for the PS3 PPU Newlib environment.
+ * The PS3 PPU is big-endian and the build uses _ANSI_SOURCE, which hides
+ * several non-ISO math and endian helpers expected by Luanti.
+ */
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+#ifndef M_PI_2
+#define M_PI_2 1.57079632679489661923
+#endif
+#ifndef M_PI_4
+#define M_PI_4 0.78539816339744830962
+#endif
+#ifndef M_E
+#define M_E 2.7182818284590452354
+#endif
+#ifndef M_SQRT2
+#define M_SQRT2 1.41421356237309504880
+#endif
+
+/* Big-endian conversions are identity operations on the PPU. */
+#ifndef be16toh
+#define be16toh(x) (x)
+#endif
+#ifndef be32toh
+#define be32toh(x) (x)
+#endif
+#ifndef be64toh
+#define be64toh(x) (x)
+#endif
+#ifndef htobe16
+#define htobe16(x) (x)
+#endif
+#ifndef htobe32
+#define htobe32(x) (x)
+#endif
+#ifndef htobe64
+#define htobe64(x) (x)
+#endif
+
+/* Little-endian conversions reverse byte order on the big-endian PPU. */
+#ifndef le16toh
+#define le16toh(x) __builtin_bswap16(x)
+#endif
+#ifndef le32toh
+#define le32toh(x) __builtin_bswap32(x)
+#endif
+#ifndef le64toh
+#define le64toh(x) __builtin_bswap64(x)
+#endif
+#ifndef htole16
+#define htole16(x) __builtin_bswap16(x)
+#endif
+#ifndef htole32
+#define htole32(x) __builtin_bswap32(x)
+#endif
+#ifndef htole64
+#define htole64(x) __builtin_bswap64(x)
+#endif
+
+#endif /* LUANTI_PS3_COMPAT_H */

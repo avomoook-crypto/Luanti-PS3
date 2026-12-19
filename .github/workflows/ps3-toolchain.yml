@@ -358,39 +358,28 @@ jobs:
             export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
             echo "Using existing PSL1GHT archive directory: $PSL1GHT_LIBDIR"
 
-            # The installed archive already contains the non-video SPRX stubs.
-            # Add ONLY the three video imports required by SDL2, otherwise the
-            # full exports.h creates duplicate definitions for every other API.
+            # Rebuild the archive's existing sysutil import object from the
+            # official complete exports list. The list already contains the
+            # SDL2 video FNIDs, so replacing sprx.o avoids a second
+            # cellSysutil import record and preserves one coherent FNID table.
             sysutil_src="$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil"
-            stub_include="$RUNNER_TEMP/ps3-sysutil-video-stubs"
-            mkdir -p "$stub_include"
-            cat > "$stub_include/exports.h" <<'EOF'
-          #ifndef __EXPORTS_H__
-          #define __EXPORTS_H__
-          EXPORT(videoGetResolution, 0xe558748d);
-          EXPORT(videoConfigure, 0x0bae8772);
-          EXPORT(videoGetState, 0x887572d5);
-          #endif
-          EOF
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \
-              -mregnames -mcpu=cell -Wa,-mcell \
-              -I"$stub_include" \
-              -I"$sysutil_src" \
-              -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
-              "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \
-              -o "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
-            # exports.S emits a library-start symbol named cellSysutil. The
-            # preinstalled archive already has that symbol in sprx.o, so give
-            # this supplemental import record its own anchor to avoid a link
-            # collision while retaining its three video FNIDs/stubs.
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-objcopy" \
-              --redefine-sym cellSysutil=cellSysutil_video_extra \
-              "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" \
-              "$RUNNER_TEMP/ps3-sysutil-video-sprx.o"
+            test -f "$sysutil_src/config.h"
+            test -f "$sysutil_src/exports.h"
+            test -f "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" t "$sysutil_archive" | grep -qx 'sprx.o'
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \\
+              -mregnames -mcpu=cell -Wa,-mcell \\
+              -I"$sysutil_src" \\
+              -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \\
+              "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \\
+              -o "$RUNNER_TEMP/sprx.o"
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$RUNNER_TEMP/sprx.o" | \\
+              grep -E 'cellSysutil|videoGetState|videoGetResolution|videoConfigure'
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" "$RUNNER_TEMP/sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$sysutil_archive"
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \
-              grep -E 'videoGetState|videoGetResolution|videoConfigure'
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" t "$sysutil_archive" | grep -qx 'sprx.o'
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \\
+              grep -E 'cellSysutil|videoGetState|videoGetResolution|videoConfigure'
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"
           fi

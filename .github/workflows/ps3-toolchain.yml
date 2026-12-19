@@ -509,7 +509,7 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           xml = path.read_text()
           pattern = re.compile(r'(<value name="(?:APP_VER|VERSION)" type="string">).*?(</value>)', re.S)
-          xml, count = pattern.subn(r'\\g<1>\\n01.00\\n\\g<2>', xml)
+          xml, count = pattern.subn(r'\g<1>\n01.00\n\g<2>', xml)
           if count != 2:
               raise SystemExit("Expected exactly APP_VER and VERSION entries in sfo.xml")
           path.write_text(xml)

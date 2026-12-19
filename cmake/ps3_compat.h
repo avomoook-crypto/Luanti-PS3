@@ -1,6 +1,17 @@
 #ifndef LUANTI_PS3_COMPAT_H
 #define LUANTI_PS3_COMPAT_H
 
+#include <time.h>
+
+/* Newlib hides the POSIX timezone initializer under _ANSI_SOURCE. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void tzset(void);
+#ifdef __cplusplus
+}
+#endif
+
 /*
  * Compatibility definitions for the PS3 PPU Newlib environment.
  * The PS3 PPU is big-endian and the build uses _ANSI_SOURCE, which hides

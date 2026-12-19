@@ -329,7 +329,13 @@ if(WIN32)
 	endif()
 else()
 	# Unix probably
-	list(APPEND PLATFORM_LIBS ${CMAKE_DL_LIBS})
+	# PS3 Newlib has no libdl; CMake's Generic platform may still set
+	# CMAKE_DL_LIBS to dl, so explicitly omit it for this target.
+	if(PS3_TARGET)
+		set(CMAKE_DL_LIBS "")
+	else()
+		list(APPEND PLATFORM_LIBS ${CMAKE_DL_LIBS})
+	endif()
 
 	check_library_exists(m frexpf "" HAVE_LIBM)
 	if (HAVE_LIBM)
@@ -369,7 +375,7 @@ if(NOT MSVC)
 	set(CMAKE_REQUIRED_LIBRARIES "-latomic")
 	check_c_source_compiles("int main(){}" HAVE_LINK_ATOMIC)
 	set(CMAKE_REQUIRED_LIBRARIES "")
-	if(HAVE_LINK_ATOMIC)
+	if(HAVE_LINK_ATOMIC AND NOT PS3_TARGET)
 		list(APPEND PLATFORM_LIBS "-latomic")
 	endif()
 endif()

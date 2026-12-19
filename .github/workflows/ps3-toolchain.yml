@@ -361,7 +361,7 @@ jobs:
           source = path.read_text()
           source, count = re.subn(
               r"(?m)^CFLAGS[ \t]*:=[ \t]*",
-              "CFLAGS := -I$(PS3DEV)/ppu/powerpc64-ps3-elf/include -D_BSD_SOURCE ",
+              "CFLAGS := -I$(PS3DEV)/ppu/powerpc64-ps3-elf/include -D__BSD_VISIBLE=1 -D_DEFAULT_SOURCE -DNFDBITS=32 -Dsbintime_t=int64_t ",
               source,
               count=1,
           )

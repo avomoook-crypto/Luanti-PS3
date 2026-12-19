@@ -9,6 +9,12 @@ project(luanti)
 if(PS3_TARGET)
 	# Share the PS3 platform selection with client-side shader and Irrlicht code.
 	add_compile_definitions(_IRR_PS3_PLATFORM_)
+	# The bundled PS3 libstdc++ has no gthreads. Inject the pthread-backed
+	# standard-thread compatibility layer before any C++ standard headers.
+	add_compile_options(
+		"$<$<COMPILE_LANGUAGE:CXX>:-include>"
+		"$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/cmake/ps3_std_threads.h>"
+	)
 endif()
 set(PROJECT_NAME_CAPITALIZED "Luanti")
 

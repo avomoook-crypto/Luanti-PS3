@@ -349,6 +349,15 @@ jobs:
           export PSL1GHT="$PS3DEV"
           export PKG_CONFIG_LIBDIR="$PS3DEV/portlibs/ppu/lib/pkgconfig:$PS3DEV/ppu/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+          # Locate the real PSL1GHT import archive directory. In this toolchain
+          # image the archives may live in a separate libpsl1ght/ppu/lib prefix.
+          sysutil_archive="$(find -L "$PS3DEV" -path '*/ppu/lib/libsysutil.a' -print -quit)"
+          test -n "$sysutil_archive" && test -s "$sysutil_archive"
+          echo "Using PSL1GHT system library archive: $sysutil_archive"
+          for symbol in videoGetState videoGetResolution videoConfigure; do
+            powerpc64-ps3-elf-nm -g "$sysutil_archive" | grep -q "$symbol"
+          done
+          export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake" \
             -DCMAKE_BUILD_TYPE=Release \

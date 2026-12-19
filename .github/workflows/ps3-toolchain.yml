@@ -406,3 +406,5 @@ jobs:
           name: Luanti-PS3-HEN-PKG
           path: ${{ runner.temp }}/Luanti-PS3.pkg
           if-no-files-found: error
+
+# Re-run after the PS3 linker compatibility fixes.

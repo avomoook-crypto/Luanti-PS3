@@ -367,6 +367,7 @@ jobs:
             test -f "$sysutil_src/exports.h"
             test -f "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \
+              -mregnames -mcpu=cell -Wa,-mcell \
               -I"$sysutil_src" \
               -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
               "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \

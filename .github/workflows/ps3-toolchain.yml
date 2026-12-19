@@ -12,6 +12,8 @@ on:
     paths:
       - ".github/workflows/ps3-toolchain.yml"
       - "cmake/toolchains/ps3dev.cmake"
+      - "cmake/ps3_compat.h"
+      - "src/porting.h"
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"
       - "src/CMakeLists.txt"
@@ -273,6 +275,23 @@ jobs:
             -DENABLE_LZMA=OFF -DENABLE_ZSTD=OFF
           cmake --build "$RUNNER_TEMP/libzip-build" --parallel 2
           cmake --install "$RUNNER_TEMP/libzip-build"
+
+      - name: Diagnose PS3 libstdc++ threading support
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          compiler="$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++"
+          echo "=== PPU compiler thread model ==="
+          "$compiler" -v 2>&1 | grep -i "thread model" || true
+          echo "=== libstdc++ c++config.h thread macros ==="
+          find "$PS3DEV/ppu" -name c++config.h -exec sh -c '
+            for header do
+              echo "--- $header"
+              grep -nE "_GLIBCXX_HAS_GTHREADS|_GLIBCXX_GTHREAD_USE_WEAK" "$header" || echo "No gthread macros found in this c++config.h"
+            done
+          ' sh {} +
+          echo "=== Preprocessor thread support macros ==="
+          printf '#include <bits/c++config.h>\\n' | "$compiler" -dM -E -x c++ - 2>/dev/null | grep -E "_GLIBCXX_HAS_GTHREADS|_GLIBCXX_GTHREAD_USE_WEAK" || true
 
       - name: Configure the complete Luanti client for PS3
         run: |

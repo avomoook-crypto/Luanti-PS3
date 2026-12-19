@@ -35,6 +35,11 @@
 #include <fcntl.h>
 #endif
 
+#ifdef __PS3__
+/* Newlib provides lstat, but strict ANSI feature settings hide its prototype. */
+extern "C" int lstat(const char *path, struct stat *buffer);
+#endif
+
 #ifdef __linux__
 #include <sys/ioctl.h>
 #ifndef FICLONE

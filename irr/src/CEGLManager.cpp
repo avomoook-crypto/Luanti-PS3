@@ -10,6 +10,13 @@
 #include "irrArray.h"
 #include "os.h"
 
+#if defined(_IRR_PS3_PLATFORM_)
+extern void ps3_boot_mark(const char *message);
+#define EGL_PS3_BOOT_MARK(message) ps3_boot_mark(message)
+#else
+#define EGL_PS3_BOOT_MARK(message) ((void)0)
+#endif
+
 namespace video
 {
 
@@ -27,6 +34,7 @@ CEGLManager::~CEGLManager()
 
 bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SExposedVideoData &data)
 {
+	EGL_PS3_BOOT_MARK("E1 EGL initialize entered");
 	// store new data
 	Params = params;
 	Data = data;
@@ -44,11 +52,13 @@ bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SE
 
 	// We must check if EGL display is valid.
 	if (EglDisplay == EGL_NO_DISPLAY) {
+		EGL_PS3_BOOT_MARK("E2 EGL display acquisition failed");
 		os::Printer::log("Could not get EGL display.");
 		terminate();
 		return false;
 	}
 
+	EGL_PS3_BOOT_MARK("E2 EGL display acquired");
 	// Initialize EGL here.
 	if (!eglInitialize(EglDisplay, &MajorVersion, &MinorVersion)) {
 		os::Printer::log("Could not initialize EGL display.");
@@ -58,6 +68,7 @@ bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SE
 		return false;
 	} else
 		os::Printer::log("EGL version", core::stringc(MajorVersion + (MinorVersion * 0.1f)).c_str());
+	EGL_PS3_BOOT_MARK("E3 EGL display initialized");
 
 	return true;
 }
@@ -81,6 +92,7 @@ void CEGLManager::terminate()
 
 bool CEGLManager::generateSurface()
 {
+	EGL_PS3_BOOT_MARK("E4 EGL surface creation entered");
 	if (EglDisplay == EGL_NO_DISPLAY)
 		return false;
 
@@ -98,6 +110,7 @@ bool CEGLManager::generateSurface()
 #else
 	EglConfig = chooseConfig(ECS_EGL_CHOOSE_FIRST_LOWER_EXPECTATIONS);
 #endif
+	EGL_PS3_BOOT_MARK("E5 EGL config selection complete");
 
 	if (EglConfig == 0) {
 		os::Printer::log("Could not get config for EGL display.");
@@ -105,6 +118,7 @@ bool CEGLManager::generateSurface()
 	}
 
 	// Now we are able to create EGL surface.
+	EGL_PS3_BOOT_MARK("E6 before eglCreateWindowSurface");
 	EglSurface = eglCreateWindowSurface(EglDisplay, EglConfig, EglWindow, 0);
 
 	if (EGL_NO_SURFACE == EglSurface)
@@ -115,6 +129,7 @@ bool CEGLManager::generateSurface()
 		return false;
 	}
 
+	EGL_PS3_BOOT_MARK("E7 EGL window surface created");
 	// RSXGL does not export eglSwapInterval; PS3 presentation is paced by RSX.
 #if !defined(_IRR_PS3_PLATFORM_)
 	if (Params.Vsync)
@@ -446,6 +461,7 @@ bool CEGLManager::getSurfaceSize(u32 &width, u32 &height) const
 
 bool CEGLManager::generateContext()
 {
+	EGL_PS3_BOOT_MARK("E8 EGL context creation entered");
 	if (EglDisplay == EGL_NO_DISPLAY || EglSurface == EGL_NO_SURFACE)
 		return false;
 
@@ -483,7 +499,16 @@ bool CEGLManager::generateContext()
 #endif
 
 	const EGLint *attribs = OpenGLESVersion > 0 ? GLESContextAttrib : ContextAttrib;
+	EGL_PS3_BOOT_MARK("E9 before eglCreateContext");
 	EglContext = eglCreateContext(EglDisplay, EglConfig, EGL_NO_CONTEXT, attribs);
+
+	if (EglContext == EGL_NO_CONTEXT) {
+		const EGLint error = eglGetError();
+		os::Printer::log("Could not create EGL context. EGL error: ", core::stringc((int)error), ELL_ERROR);
+		EGL_PS3_BOOT_MARK("E9 EGL context creation failed");
+		return false;
+	}
+	EGL_PS3_BOOT_MARK("E10 EGL context created");
 
 	if (testEGLError()) {
 		os::Printer::log("Could not create EGL context.", ELL_ERROR);
@@ -509,12 +534,20 @@ void CEGLManager::destroyContext()
 
 bool CEGLManager::activateContext(const SExposedVideoData &videoData, bool restorePrimaryOnZero)
 {
-	eglMakeCurrent(EglDisplay, EglSurface, EglSurface, EglContext);
+	EGL_PS3_BOOT_MARK("E11 before eglMakeCurrent");
+	if (!eglMakeCurrent(EglDisplay, EglSurface, EglSurface, EglContext)) {
+		const EGLint error = eglGetError();
+		os::Printer::log("Could not make EGL context current. EGL error: ", core::stringc((int)error), ELL_ERROR);
+		EGL_PS3_BOOT_MARK("E12 eglMakeCurrent failed");
+		return false;
+	}
 
 	if (testEGLError()) {
 		os::Printer::log("Could not make EGL context current.");
+		EGL_PS3_BOOT_MARK("E12 eglMakeCurrent debug error");
 		return false;
 	}
+	EGL_PS3_BOOT_MARK("E13 EGL context made current");
 	return true;
 }
 

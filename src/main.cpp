@@ -195,8 +195,10 @@ int main(int argc, char *argv[])
 #if defined(__PS3__)
 	ps3_boot_mark("02M before help/error condition");
 #endif
+	// Check presence before reading the optional flag. On PS3 this avoids
+	// depending on exception handling for a missing command-line option.
 	if (!cmd_args_ok
-			|| cmd_args.getFlag("help")
+			|| (cmd_args.exists("help") && cmd_args.getFlag("help"))
 			|| cmd_args.exists("nonopt1")) {
 #if defined(__PS3__)
 		ps3_boot_mark("02I command-line help/error branch");

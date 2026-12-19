@@ -18,13 +18,80 @@
 #include <iomanip>
 #include <unordered_map>
 
-#ifndef _WIN32
+#if defined(__PS3__)
+	#include <cstdint>
+#elif !defined(_WIN32)
 	#include <iconv.h>
 #else
 	#include <windows.h>
 #endif
 
-#ifndef _WIN32
+#if defined(__PS3__)
+
+// The PS3 Newlib toolchain has no iconv library. Luanti only needs UTF-8
+// conversion between UTF-8 and the platform's 32-bit wchar_t representation.
+std::wstring utf8_to_wide(std::string_view input)
+{
+	std::wstring out;
+	for (size_t i = 0; i < input.size();) {
+		uint32_t cp = static_cast<unsigned char>(input[i++]);
+		if (cp < 0x80) {
+			out.push_back(static_cast<wchar_t>(cp));
+			continue;
+		}
+		unsigned int extra = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : cp >= 0xC2 ? 1 : 0;
+		if (extra == 0 || i + extra > input.size()) {
+			out.push_back(static_cast<wchar_t>(0xFFFD));
+			continue;
+		}
+		cp &= extra == 1 ? 0x1F : extra == 2 ? 0x0F : 0x07;
+		bool valid = true;
+		for (unsigned int j = 0; j < extra; ++j) {
+			uint32_t ch = static_cast<unsigned char>(input[i++]);
+			if ((ch & 0xC0) != 0x80) {
+				valid = false;
+				break;
+			}
+			cp = (cp << 6) | (ch & 0x3F);
+		}
+		if (!valid || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF) ||
+				(extra == 1 && cp < 0x80) || (extra == 2 && cp < 0x800) ||
+				(extra == 3 && cp < 0x10000)) {
+			out.push_back(static_cast<wchar_t>(0xFFFD));
+			continue;
+		}
+		out.push_back(static_cast<wchar_t>(cp));
+	}
+	return out;
+}
+
+std::string wide_to_utf8(std::wstring_view input)
+{
+	std::string out;
+	for (wchar_t wc : input) {
+		uint32_t cp = static_cast<uint32_t>(wc);
+		if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+			cp = 0xFFFD;
+		if (cp < 0x80) {
+			out.push_back(static_cast<char>(cp));
+		} else if (cp < 0x800) {
+			out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+			out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+		} else if (cp < 0x10000) {
+			out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+			out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+			out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+		} else {
+			out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+			out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+			out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+			out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+		}
+	}
+	return out;
+}
+
+#elif !defined(_WIN32)
 
 namespace {
 	class IconvSmartPointer {

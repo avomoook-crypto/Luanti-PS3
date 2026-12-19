@@ -360,7 +360,7 @@ jobs:
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
           source, count = re.subn(
-              r"(?m)^CFLAGS[ \\t]*:=[ \\t]*",
+              r"(?m)^CFLAGS[ \t]*:=[ \t]*",
               "CFLAGS := -I$(PS3DEV)/ppu/powerpc64-ps3-elf/include -D_BSD_SOURCE ",
               source,
               count=1,
@@ -449,7 +449,7 @@ jobs:
           # make_self_npdrm. Validate the required sections before modifying it.
           elf_sections="$(powerpc64-ps3-elf-readelf -SW "$RUNNER_TEMP/luanti-stripped.elf")"
           for section in .sys_proc_prx_param .lib.stub .rodata.sceFNID .opd; do
-            printf '%s\\n' "$elf_sections" | grep -F "$section" >/dev/null
+            printf '%s\n' "$elf_sections" | grep -F "$section" >/dev/null
           done
           "$PS3DEV/bin/sprxlinker" "$RUNNER_TEMP/luanti-stripped.elf"
           "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"

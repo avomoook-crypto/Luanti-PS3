@@ -503,6 +503,18 @@ jobs:
           "$PS3DEV/bin/sprxlinker" "$RUNNER_TEMP/luanti-stripped.elf"
           "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
           rm -f "$pkgroot/USRDIR/luanti"
+          # Set the PS3 XMB application version independently of the SDK defaults.
+          python3 - "$PS3DEV/bin/sfo.xml" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          xml = path.read_text()
+          pattern = re.compile(r'(<value name="(?:APP_VER|VERSION)" type="string">).*?(</value>)', re.S)
+          xml, count = pattern.subn(r'\\g<1>\\n01.00\\n\\g<2>', xml)
+          if count != 2:
+              raise SystemExit("Expected exactly APP_VER and VERSION entries in sfo.xml")
+          path.write_text(xml)
+          print("PS3 application version set to 01.00")
+          PY
           "$PS3DEV/bin/sfo" --title "Luanti" --appid "$APPID" -f "$PS3DEV/bin/sfo.xml" "$pkgroot/PARAM.SFO"
           cp "$PS3DEV/bin/ICON0.PNG" "$pkgroot/ICON0.PNG"
           "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$RUNNER_TEMP/Luanti-PS3.pkg"

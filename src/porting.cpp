@@ -24,6 +24,11 @@
 #endif
 #if !defined(_WIN32)
 	#include <unistd.h>
+	#if defined(__PS3__) && !defined(PATH_MAX)
+		// Newlib's PS3 headers may omit PATH_MAX; keep the executable-path
+		// buffer bounded to a conventional POSIX maximum.
+		#define PATH_MAX 4096
+	#endif
 	#if !defined(__PS3__)
 		#include <sys/utsname.h>
 		#if !defined(__ANDROID__)

@@ -742,12 +742,14 @@ if(BUILD_CLIENT)
 		${PNG_LIBRARY} # FreeType may use libpng for embedded bitmap strikes.
 		${ZLIB_LIBRARIES} # Keep static image/compression dependencies after their consumers.
 		${PLATFORM_LIBS}
-		# PSL1GHT video and RSX services used by SDL2's native PS3 backend.
-		$<$<BOOL:${PS3_TARGET}>:sysutil;gcm_sys;rsx;io;lv2>
 		# on Android, Luanti depends on SDL2 directly
 		# on other platforms, only IrrlichtMt depends on SDL2
 		"$<$<PLATFORM_ID:Android>:${SDL2_LIBRARIES}>"
 	)
+	if(PS3_TARGET)
+		# PSL1GHT video and RSX services used by SDL2's native PS3 backend.
+		target_link_libraries(${PROJECT_NAME} sysutil gcm_sys rsx io lv2)
+	endif()
 	target_compile_definitions(${PROJECT_NAME} PRIVATE "MT_BUILDTARGET=1")
 	if(NOT USE_LUAJIT)
 		set_target_properties(${PROJECT_NAME} PROPERTIES

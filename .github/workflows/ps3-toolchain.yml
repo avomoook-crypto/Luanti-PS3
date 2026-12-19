@@ -349,13 +349,17 @@ jobs:
           export PSL1GHT="$PS3DEV"
           export PKG_CONFIG_LIBDIR="$PS3DEV/portlibs/ppu/lib/pkgconfig:$PS3DEV/ppu/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
-          # Locate the real PSL1GHT import archive directory. In this toolchain
-          # image the archives may live in a separate libpsl1ght/ppu/lib prefix.
-          sysutil_archive="$(find -L "$PS3DEV" -path '*/ppu/lib/libsysutil.a' -print -quit)"
-          test -n "$sysutil_archive" && test -s "$sysutil_archive"
-          echo "Using PSL1GHT system library archive: $sysutil_archive"
+          # Rebuild PSL1GHT's sysutil import stubs from the checked-out SDK
+          # source. The preinstalled libsysutil.a in this container lacks the
+          # video imports required by SDL2's PSL1GHT backend.
+          make -C "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil" install \
+            PSL1GHT="$RUNNER_TEMP/PSL1GHT-src"
+          sysutil_archive="$PS3DEV/ppu/lib/libsysutil.a"
+          test -s "$sysutil_archive"
+          echo "Using rebuilt PSL1GHT system library archive: $sysutil_archive"
+          sysutil_symbols="$(powerpc64-ps3-elf-nm -g "$sysutil_archive")"
           for symbol in videoGetState videoGetResolution videoConfigure; do
-            powerpc64-ps3-elf-nm -g "$sysutil_archive" | grep -q "$symbol"
+            printf '%s\\n' "$sysutil_symbols" | grep "$symbol" >/dev/null
           done
           export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \

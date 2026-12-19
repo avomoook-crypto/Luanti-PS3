@@ -198,9 +198,10 @@ int main(int argc, char *argv[])
 	if (!cmd_args_ok
 			|| cmd_args.getFlag("help")
 			|| cmd_args.exists("nonopt1")) {
-		porting::attachOrCreateConsole();
 #if defined(__PS3__)
 		ps3_boot_mark("02I command-line help/error branch");
+#else
+		porting::attachOrCreateConsole();
 #endif
 		print_help(allowed_options);
 		return cmd_args_ok ? 0 : 1;
@@ -210,9 +211,10 @@ int main(int argc, char *argv[])
 #endif
 	if (cmd_args.getFlag("console")) {
 #if defined(__PS3__)
-		ps3_boot_mark("02O console flag true");
-#endif
+		ps3_boot_mark("02O console flag true (console attachment skipped on PS3)");
+#else
 		porting::attachOrCreateConsole();
+#endif
 	}
 #if defined(__PS3__)
 	ps3_boot_mark("02P after console flag check");

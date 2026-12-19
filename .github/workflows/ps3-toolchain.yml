@@ -454,6 +454,17 @@ jobs:
         run: |
           set -euo pipefail
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          # The Docker cross-toolchain exports PREFIX=/usr/local/ps3dev/portlibs/ppu
+          # for target libraries. PSL1GHT's geohot utilities are HOST binaries;
+          # its Makefile uses CC := $(PREFIX)gcc, so that inherited PREFIX would
+          # incorrectly become /usr/local/ps3dev/portlibs/ppugcc. Build these
+          # host tools with the native compiler by clearing PREFIX only here.
+          unset PREFIX
+          if [ -n "${PREFIX:-}" ]; then
+            echo "PREFIX must be unset for PSL1GHT host tools" >&2
+            exit 1
+          fi
+          command -v gcc
           if [ ! -d "$RUNNER_TEMP/PSL1GHT-src/.git" ]; then
             git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
           fi

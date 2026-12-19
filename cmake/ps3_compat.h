@@ -23,6 +23,14 @@
 #define M_SQRT2 1.41421356237309504880
 #endif
 
+/* Newlib's strict ANSI mode may omit the BSD timeval conversion helper. */
+#ifndef TIMEVAL_TO_TIMESPEC
+#define TIMEVAL_TO_TIMESPEC(tv, ts) do { \
+    (ts)->tv_sec = (tv)->tv_sec; \
+    (ts)->tv_nsec = (tv)->tv_usec * 1000; \
+} while (0)
+#endif
+
 /* Big-endian conversions are identity operations on the PPU. */
 #ifndef be16toh
 #define be16toh(x) (x)

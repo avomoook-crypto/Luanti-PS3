@@ -236,6 +236,10 @@ public:
 };
 
 class thread {
+public:
+	using native_handle_type = pthread_t;
+
+private:
 	pthread_t t_;
 	bool joinable_ = false;
 	uintptr_t id_ = 0;
@@ -290,6 +294,7 @@ public:
 	thread &operator=(const thread &) = delete;
 	~thread() { if (joinable_) std::abort(); }
 	bool joinable() const noexcept { return joinable_; }
+	native_handle_type native_handle() { return t_; }
 	void join() { pthread_join(t_, nullptr); joinable_ = false; }
 	void detach() { pthread_detach(t_); joinable_ = false; }
 	id get_id() const noexcept { return joinable_ ? id(id_) : id(); }

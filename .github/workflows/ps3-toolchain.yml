@@ -270,19 +270,25 @@ jobs:
           import pathlib, sys
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
-          old = """                zip_stat_t st_mtime;
-                zip_stat_init(&st_mtime);
-                st_mtime.valid = ZIP_STAT_MTIME;
-                st_mtime.mtime = de->last_mod;
-                if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
-          new = """                zip_stat_t zip_stat_mtime;
-                zip_stat_init(&zip_stat_mtime);
-                zip_stat_mtime.valid = ZIP_STAT_MTIME;
-                zip_stat_mtime.mtime = de->last_mod;
-                if ((src_tmp = _zip_source_window_new(src_final, 0, -1, &zip_stat_mtime, NULL, NULL, 0, &za->error)) == NULL) {"""
-          if source.count(old) != 1:
-              raise SystemExit("Unexpected libzip zip_close.c layout; refusing unsafe patch")
-          path.write_text(source.replace(old, new, 1))
+          # Match the declaration and its uses independent of indentation/line endings.
+          # Only this PKWARE-encryption local variable is renamed; struct stat's
+          # Newlib st_mtime macro remains available everywhere else.
+          import re
+          pattern = re.compile(
+              r"(?P<indent>^[ \\t]*)zip_stat_t[ \\t]+st_mtime;\\r?\\n"
+              r"(?P=indent)zip_stat_init\\(&st_mtime\\);\\r?\\n"
+              r"(?P=indent)st_mtime\\.valid = ZIP_STAT_MTIME;\\r?\\n"
+              r"(?P=indent)st_mtime\\.mtime = de->last_mod;\\r?\\n"
+              r"(?P=indent)if \\(\\(src_tmp = _zip_source_window_new\\(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error\\)\\) == NULL\\) \\{",
+              re.MULTILINE
+          )
+          source, count = pattern.subn(
+              lambda m: m.group(0).replace("st_mtime", "zip_stat_mtime"),
+              source
+          )
+          if count != 1:
+              raise SystemExit("Could not uniquely locate libzip PKWARE st_mtime local; refusing unsafe patch")
+          path.write_text(source)
           PY
           cat > "$RUNNER_TEMP/libzip-ps3-compat.h" <<'EOF'
           #include <stdio.h>

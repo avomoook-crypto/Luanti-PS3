@@ -13,6 +13,7 @@ on:
       - ".github/workflows/ps3-toolchain.yml"
       - "cmake/toolchains/ps3dev.cmake"
       - "cmake/ps3_compat.h"
+      - "cmake/ps3_std_threads.h"
       - "src/porting.h"
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"

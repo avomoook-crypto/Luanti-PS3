@@ -73,8 +73,13 @@ void UDPSocket::Init(bool ipv6)
 		throw SocketException("Cannot initialize socket twice");
 	}
 
+#ifdef __PS3__
+	(void)ipv6;
+	m_addr_family = AF_INET;
+#else
 	// Use IPv6 if specified
 	m_addr_family = ipv6 ? AF_INET6 : AF_INET;
+#endif
 	m_handle = socket(m_addr_family, SOCK_DGRAM, IPPROTO_UDP);
 
 	if (m_handle < 0) {
@@ -103,166 +108,141 @@ void UDPSocket::Bind(Address addr)
 {
 	if (m_handle == -1)
 		Init(addr.isIPv6());
-	if (addr.getFamily() != m_addr_family) {
-		const char *errmsg =
-				"Socket and bind address families do not match";
-		errorstream << "Bind failed: " << errmsg << std::endl;
-		throw SocketException(errmsg);
-	}
-
-	if (m_addr_family == AF_INET6) {
-		// Allow our socket to accept both IPv4 and IPv6 connections
-		// required on Windows:
-		// <https://msdn.microsoft.com/en-us/library/windows/desktop/bb513665(v=vs.85).aspx>
-		int value = 0;
-		if (setsockopt(m_handle, IPPROTO_IPV6, IPV6_V6ONLY,
-				reinterpret_cast<char *>(&value), sizeof(value)) != 0) {
-			auto errmsg = SOCKET_ERR_STR(LAST_SOCKET_ERR());
-			errorstream << "Failed to disable V6ONLY: " << errmsg
-				<< "\nTry disabling ipv6_server to fix this." << std::endl;
-			throw SocketException(errmsg);
-		}
-	}
+	if (addr.getFamily() != m_addr_family)
+		throw SocketException("Socket and bind address families do not match");
 
 	int ret = 0;
-
+#ifdef __PS3__
+	struct sockaddr_in address = {};
+	address.sin_family = AF_INET;
+	address.sin_addr = addr.getAddress();
+	address.sin_port = htons(addr.getPort());
+	ret = bind(m_handle, (const struct sockaddr *)&address, sizeof(address));
+#else
 	if (m_addr_family == AF_INET6) {
-		struct sockaddr_in6 address;
-		memset(&address, 0, sizeof(address));
-
+		int value = 0;
+		if (setsockopt(m_handle, IPPROTO_IPV6, IPV6_V6ONLY,
+				reinterpret_cast<char *>(&value), sizeof(value)) != 0)
+			throw SocketException(SOCKET_ERR_STR(LAST_SOCKET_ERR()));
+		struct sockaddr_in6 address = {};
 		address.sin6_family = AF_INET6;
 		address.sin6_addr = addr.getAddress6();
 		address.sin6_port = htons(addr.getPort());
-
-		ret = bind(m_handle, (const struct sockaddr *) &address,
-				sizeof(struct sockaddr_in6));
+		ret = bind(m_handle, (const struct sockaddr *)&address, sizeof(address));
 	} else {
-		struct sockaddr_in address;
-		memset(&address, 0, sizeof(address));
-
+		struct sockaddr_in address = {};
 		address.sin_family = AF_INET;
 		address.sin_addr = addr.getAddress();
 		address.sin_port = htons(addr.getPort());
-
-		ret = bind(m_handle, (const struct sockaddr *) &address,
-			sizeof(struct sockaddr_in));
+		ret = bind(m_handle, (const struct sockaddr *)&address, sizeof(address));
 	}
-
-	if (ret < 0) {
-		tracestream << (int)m_handle << ": Bind failed: "
-			<< SOCKET_ERR_STR(LAST_SOCKET_ERR()) << std::endl;
+#endif
+	if (ret < 0)
 		throw SocketException("Failed to bind socket");
-	}
 }
 
 Address UDPSocket::GetLocalAddress()
 {
+	assert(m_handle >= 0);
+#ifdef __PS3__
+	struct sockaddr_in addr = {};
+	socklen_t addr_len = sizeof(addr);
+	if (getsockname(m_handle, (struct sockaddr *)&addr, &addr_len) != 0)
+		throw SocketException(std::string("Failed to get socket port: ") + SOCKET_ERR_STR(LAST_SOCKET_ERR()));
+	return Address(ntohl(addr.sin_addr.s_addr), ntohs(addr.sin_port));
+#else
 	struct sockaddr_storage addr;
 	socklen_t addr_len = sizeof(addr);
-	assert(m_handle >= 0);
-
 	if (getsockname(m_handle, (struct sockaddr*)&addr, &addr_len) != 0)
 		throw SocketException(std::string("Failed to get socket port: ") + SOCKET_ERR_STR(LAST_SOCKET_ERR()));
-
 	if (addr.ss_family == AF_INET6) {
 		auto *addr_v6 = reinterpret_cast<struct sockaddr_in6*>(&addr);
 		u16 port = ntohs(addr_v6->sin6_port);
 		IPv6AddressBytes bytes;
 		memcpy(bytes.bytes, addr_v6->sin6_addr.s6_addr, sizeof(bytes.bytes));
-
 		return Address(&bytes, port);
-	} else {
-		struct sockaddr_in *addr_v4 = (struct sockaddr_in *)&addr;
-		u32 ip4 = ntohl(addr_v4->sin_addr.s_addr);
-		u16 port = ntohs(addr_v4->sin_port);
-
-		return Address(ip4, port);
 	}
+	struct sockaddr_in *addr_v4 = (struct sockaddr_in *)&addr;
+	return Address(ntohl(addr_v4->sin_addr.s_addr), ntohs(addr_v4->sin_port));
+#endif
 }
 
 void UDPSocket::Send(const Address &destination, const void *data, int size)
 {
-	bool dumping_packet = false; // for INTERNET_SIMULATOR
-
+	bool dumping_packet = false;
 	if (INTERNET_SIMULATOR)
 		dumping_packet = myrand() % INTERNET_SIMULATOR_PACKET_LOSS == 0;
-
 	if (dumping_packet) {
-		// Lol let's forget it
-		tracestream << "UDPSocket::Send(): INTERNET_SIMULATOR: dumping packet."
-			<< std::endl;
+		tracestream << "UDPSocket::Send(): INTERNET_SIMULATOR: dumping packet." << std::endl;
 		return;
 	}
-
 	if (destination.getFamily() != m_addr_family)
 		throw SendFailedException("Address family mismatch");
-
 	int sent;
+#ifdef __PS3__
+	struct sockaddr_in address = {};
+	address.sin_family = AF_INET;
+	address.sin_addr = destination.getAddress();
+	address.sin_port = htons(destination.getPort());
+	sent = sendto(m_handle, (const char *)data, size, 0,
+			(struct sockaddr *)&address, sizeof(address));
+#else
 	if (m_addr_family == AF_INET6) {
 		struct sockaddr_in6 address = {};
 		address.sin6_family = AF_INET6;
 		address.sin6_addr = destination.getAddress6();
 		address.sin6_port = htons(destination.getPort());
-
 		sent = sendto(m_handle, (const char *)data, size, 0,
-				(struct sockaddr *)&address, sizeof(struct sockaddr_in6));
+				(struct sockaddr *)&address, sizeof(address));
 	} else {
 		struct sockaddr_in address = {};
 		address.sin_family = AF_INET;
 		address.sin_addr = destination.getAddress();
 		address.sin_port = htons(destination.getPort());
-
 		sent = sendto(m_handle, (const char *)data, size, 0,
-				(struct sockaddr *)&address, sizeof(struct sockaddr_in));
+				(struct sockaddr *)&address, sizeof(address));
 	}
-
+#endif
 	if (sent != size)
 		throw SendFailedException("Failed to send packet");
 }
 
 int UDPSocket::Receive(Address &sender, void *data, int size)
 {
-	// Return on timeout
 	assert(m_timeout_ms >= 0);
 	if (!WaitData(m_timeout_ms))
 		return -1;
-
 	size = MYMAX(size, 0);
-
 	int received;
+#ifdef __PS3__
+	struct sockaddr_in address = {};
+	socklen_t address_len = sizeof(address);
+	received = recvfrom(m_handle, (char *)data, size, 0,
+			(struct sockaddr *)&address, &address_len);
+	if (received < 0)
+		return -1;
+	sender = Address(ntohl(address.sin_addr.s_addr), ntohs(address.sin_port));
+#else
 	if (m_addr_family == AF_INET6) {
-		struct sockaddr_in6 address;
-		memset(&address, 0, sizeof(address));
+		struct sockaddr_in6 address = {};
 		socklen_t address_len = sizeof(address);
-
 		received = recvfrom(m_handle, (char *)data, size, 0,
 				(struct sockaddr *)&address, &address_len);
-
 		if (received < 0)
 			return -1;
-
-		u16 address_port = ntohs(address.sin6_port);
 		IPv6AddressBytes bytes;
-		memcpy(bytes.bytes, address.sin6_addr.s6_addr, sizeof(address.sin6_addr.s6_addr));
-		sender = Address(&bytes, address_port);
+		memcpy(bytes.bytes, address.sin6_addr.s6_addr, sizeof(bytes.bytes));
+		sender = Address(&bytes, ntohs(address.sin6_port));
 	} else {
-		struct sockaddr_in address;
-		memset(&address, 0, sizeof(address));
-
+		struct sockaddr_in address = {};
 		socklen_t address_len = sizeof(address);
-
 		received = recvfrom(m_handle, (char *)data, size, 0,
 				(struct sockaddr *)&address, &address_len);
-
 		if (received < 0)
 			return -1;
-
-		u32 address_ip = ntohl(address.sin_addr.s_addr);
-		u16 address_port = ntohs(address.sin_port);
-
-		sender = Address(address_ip, address_port);
+		sender = Address(ntohl(address.sin_addr.s_addr), ntohs(address.sin_port));
 	}
-
+#endif
 	return received;
 }
 

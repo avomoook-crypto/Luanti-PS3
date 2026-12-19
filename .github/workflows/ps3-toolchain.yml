@@ -275,11 +275,11 @@ jobs:
           # Newlib st_mtime macro remains available everywhere else.
           import re
           pattern = re.compile(
-              r"(?P<indent>^[ \\t]*)zip_stat_t[ \\t]+st_mtime;\\r?\\n"
-              r"(?P=indent)zip_stat_init\\(&st_mtime\\);\\r?\\n"
-              r"(?P=indent)st_mtime\\.valid = ZIP_STAT_MTIME;\\r?\\n"
-              r"(?P=indent)st_mtime\\.mtime = de->last_mod;\\r?\\n"
-              r"(?P=indent)if \\(\\(src_tmp = _zip_source_window_new\\(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error\\)\\) == NULL\\) \\{",
+              r"(?P<indent>^[ \t]*)zip_stat_t[ \t]+st_mtime;\r?\n"
+              r"(?P=indent)zip_stat_init\(&st_mtime\);\r?\n"
+              r"(?P=indent)st_mtime\.valid = ZIP_STAT_MTIME;\r?\n"
+              r"(?P=indent)st_mtime\.mtime = de->last_mod;\r?\n"
+              r"(?P=indent)if \(\(src_tmp = _zip_source_window_new\(src_final, 0, -1, &st_mtime, NULL, NULL, 0, &za->error\)\) == NULL\) \{",
               re.MULTILINE
           )
           source, count = pattern.subn(

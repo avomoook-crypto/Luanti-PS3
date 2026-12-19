@@ -24,6 +24,13 @@
 #include "filesys.h"
 #include "irrlicht_changes/static_text.h"
 #include "irr_ptr.h"
+
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_BOOT_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_BOOT_MARK(message) ((void)0)
+#endif
 #include "IAnimatedMesh.h"
 
 RenderingEngine *RenderingEngine::s_singleton = nullptr;
@@ -186,7 +193,9 @@ RenderingEngine::RenderingEngine(MyEventReceiver *receiver)
 	u16 fsaa = enable_fsaa ? MYMAX(2, g_settings->getU16("fsaa")) : 0;
 
 	// Determine driver
+	PS3_BOOT_MARK("R1 before chooseVideoDriver");
 	auto driverType = chooseVideoDriver();
+	PS3_BOOT_MARK("R2 chooseVideoDriver complete");
 
 	SIrrlichtCreationParameters params = SIrrlichtCreationParameters();
 	if (tracestream)
@@ -207,8 +216,11 @@ RenderingEngine::RenderingEngine(MyEventReceiver *receiver)
 			+ "shaders" + DIR_DELIM + "Irrlicht";
 	params.OGLES2ShaderPath = (porting::path_share + DIR_DELIM + rel_path + DIR_DELIM).c_str();
 
+	PS3_BOOT_MARK("R3 before createDevice");
 	m_device = createDevice(params, driverType);
+	PS3_BOOT_MARK("R4 createDevice complete");
 	driver = m_device->getVideoDriver();
+	PS3_BOOT_MARK("R5 video driver acquired");
 	verbosestream << "Using the " << getVideoDriverName(driver->getDriverType()) << " video driver" << std::endl;
 
 	// This changes the minimum allowed number of vertices in a VBO. Default is 500.

@@ -191,6 +191,9 @@ int main(int argc, char *argv[])
 #if defined(__PS3__)
 	ps3_boot_mark("02H get_cmdline_opts complete");
 #endif
+#if defined(__PS3__)
+	ps3_boot_mark("02M before help/error condition");
+#endif
 	if (!cmd_args_ok
 			|| cmd_args.getFlag("help")
 			|| cmd_args.exists("nonopt1")) {
@@ -201,9 +204,16 @@ int main(int argc, char *argv[])
 		print_help(allowed_options);
 		return cmd_args_ok ? 0 : 1;
 	}
-	if (cmd_args.getFlag("console"))
+	ps3_boot_mark("02N help/error condition was false");
+#endif
+	if (cmd_args.getFlag("console")) {
+		ps3_boot_mark("02O console flag true");
+#endif
 		porting::attachOrCreateConsole();
-
+	}
+#if defined(__PS3__)
+	ps3_boot_mark("02P after console flag check");
+#endif
 	if (cmd_args.getFlag("version")) {
 #if defined(__PS3__)
 		ps3_boot_mark("02J version branch");
@@ -214,7 +224,13 @@ int main(int argc, char *argv[])
 	}
 
 	// Debug handler
+#if defined(__PS3__)
+	ps3_boot_mark("02Q before debug exception handler");
+#endif
 	BEGIN_DEBUG_EXCEPTION_HANDLER
+#if defined(__PS3__)
+	ps3_boot_mark("02R after debug exception handler");
+#endif
 
 #if defined(__PS3__)
 	ps3_boot_mark("02K before setup_log_params");

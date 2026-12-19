@@ -666,15 +666,24 @@ static void print_modified_quicktune_values()
 
 static bool setup_log_params(const Settings &cmd_args)
 {
+#if defined(__PS3__)
+	ps3_boot_mark("03A setup_log_params entered");
+#endif
 	// Quiet mode, print errors only
 	if (cmd_args.getFlag("quiet")) {
 		g_logger.removeOutput(&stderr_output);
 		g_logger.addOutputMaxLevel(&stderr_output, LL_ERROR);
 	}
+#if defined(__PS3__)
+	ps3_boot_mark("03B quiet option processed");
+#endif
 
 	// Message color
 	std::string color_mode;
 	cmd_args.getNoEx("color", color_mode);
+#if defined(__PS3__)
+	ps3_boot_mark("03C color option read");
+#endif
 	if (!color_mode.empty()) {
 		if (color_mode == "auto") {
 			Logger::color_mode = LOG_COLOR_AUTO;
@@ -687,10 +696,16 @@ static bool setup_log_params(const Settings &cmd_args)
 			return false;
 		}
 	}
+#if defined(__PS3__)
+	ps3_boot_mark("03D color option processed");
+#endif
 
 	// Timestamp
 	std::string ts_mode;
 	cmd_args.getNoEx("log-timestamp", ts_mode);
+#if defined(__PS3__)
+	ps3_boot_mark("03E timestamp option read");
+#endif
 	if (!ts_mode.empty()) {
 		if (ts_mode == "wall") {
 			Logger::timestamp_mode = LOG_TIMESTAMP_WALL;
@@ -703,20 +718,32 @@ static bool setup_log_params(const Settings &cmd_args)
 			return false;
 		}
 	}
+#if defined(__PS3__)
+	ps3_boot_mark("03F timestamp option processed");
+#endif
 
 	// In certain cases, output info level on stderr
 	if (cmd_args.getFlag("info") || cmd_args.getFlag("verbose") ||
 			cmd_args.getFlag("trace") || cmd_args.getFlag("speedtests"))
 		g_logger.addOutput(&stderr_output, LL_INFO);
+#if defined(__PS3__)
+	ps3_boot_mark("03G info verbosity flags processed");
+#endif
 
 	// In certain cases, output verbose level on stderr
 	if (cmd_args.getFlag("verbose") || cmd_args.getFlag("trace"))
 		g_logger.addOutput(&stderr_output, LL_VERBOSE);
+#if defined(__PS3__)
+	ps3_boot_mark("03H verbose flags processed");
+#endif
 
 	if (cmd_args.getFlag("trace")) {
 		dstream << _("Enabling trace level debug output") << std::endl;
 		g_logger.addOutput(&stderr_output, LL_TRACE);
 	}
+#if defined(__PS3__)
+	ps3_boot_mark("03I setup_log_params returning true");
+#endif
 
 	return true;
 }

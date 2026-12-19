@@ -24,6 +24,18 @@ int strcasecmp(const char *left, const char *right);
 #endif
 
 /*
+ * The PPU Newlib headers forward-declare in6_addr but do not provide its
+ * layout with the feature set used by this port. Luanti stores IPv6 addresses
+ * in its Address union even when PS3 hostname resolution is IPv4-only.
+ */
+struct in6_addr {
+    unsigned char s6_addr[16];
+};
+#ifndef INET6_ADDRSTRLEN
+#define INET6_ADDRSTRLEN 46
+#endif
+
+/*
  * Compatibility definitions for the PS3 PPU Newlib environment.
  * The PS3 PPU is big-endian and the build uses _ANSI_SOURCE, which hides
  * several non-ISO math and endian helpers expected by Luanti.

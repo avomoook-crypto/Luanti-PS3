@@ -271,6 +271,12 @@ jobs:
           #include <sys/stat.h>
           #include <sys/time.h>
           #include <time.h>
+          /* Newlib may map stat's st_mtime token to st_mtim.tv_sec.
+             libzip also has a zip_stat_t member named st_mtime, so undo
+             that macro after system headers to keep libzip identifiers intact. */
+          #ifdef st_mtime
+          #undef st_mtime
+          #endif
           extern int fchmod(int, mode_t);
           extern int fchown(int, uid_t, gid_t);
           extern uid_t geteuid(void);

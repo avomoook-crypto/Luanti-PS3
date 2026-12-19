@@ -68,6 +68,27 @@ jobs:
           set -euo pipefail
           git clone --depth 1 https://github.com/gzorin/RSXGL.git "$RUNNER_TEMP/RSXGL"
           cd "$RUNNER_TEMP/RSXGL"
+          # RSXGL's auto-detection prefers PS3Aqua's video_out.h when that
+          # header happens to exist in the SDK. This build uses PSL1GHT, whose
+          # public API is sysutil/video.h and exports videoGetState,
+          # videoGetResolution, and videoConfigure. Force the matching backend.
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("src/library/egl.c")
+          source = path.read_text()
+          start = source.index("#if __has_include(<sysutil/video_out.h>)")
+          end_marker = "#include <rsx/rsx.h>"
+          end = source.index(end_marker, start)
+          block = """#include <sysutil/video.h>
+          """
+          source = source[:start] + block + source[end:]
+          if "videoOutGetState" in source or "videoOutGetResolution" in source or "videoOutConfigure" in source:
+              raise SystemExit("PS3Aqua video API aliases remain in RSXGL EGL source")
+          if "#include <sysutil/video.h>" not in source:
+              raise SystemExit("PSL1GHT video header selection patch failed")
+          path.write_text(source)
+          PY
+          grep -nE 'sysutil/video.h|videoOutGet|videoGet(State|Resolution)|videoConfigure' src/library/egl.c
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           export PSL1GHT="${PSL1GHT:-$PS3DEV}"
           export PYTHON=/usr/bin/python2

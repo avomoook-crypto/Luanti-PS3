@@ -60,10 +60,16 @@ set(CMAKE_CXX_FLAGS_INIT "${PS3_PPU_MACHDEP} -D_BSD_SOURCE -D__PS3__ -D__PSL1GHT
 
 
 # PSL1GHT applications link against these system libraries after the
-# application objects. Keep the flags in the C++ standard libraries tail so
-# static archive order is correct for Luanti's final executable.
+# application objects. The dockerized PS3 toolchain may install PSL1GHT's
+# import archives under a separate libpsl1ght prefix, so allow the workflow
+# to provide the directory containing the verified libsysutil.a archive.
+if(DEFINED ENV{PSL1GHT_LIBDIR} AND NOT "$ENV{PSL1GHT_LIBDIR}" STREQUAL "")
+  set(PSL1GHT_LIBDIR "$ENV{PSL1GHT_LIBDIR}")
+else()
+  set(PSL1GHT_LIBDIR "${PSL1GHT_ROOT}/ppu/lib")
+endif()
 set(CMAKE_EXE_LINKER_FLAGS_INIT
-  "-L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib -Wl,--gc-sections")
+  "-L${PSL1GHT_LIBDIR} -L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib -Wl,--gc-sections")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
   "-lstdc++ -lpthread -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT

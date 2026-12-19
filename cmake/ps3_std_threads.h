@@ -176,6 +176,29 @@ public:
 	void swap(unique_lock &o) noexcept { std::swap(m_, o.m_); std::swap(owns_, o.owns_); }
 };
 
+// Minimal std::once_flag / std::call_once built on the pthread mutex above.
+// The flag remains unset if the callable throws, so another call can retry.
+class once_flag {
+	mutex m_;
+	bool done_ = false;
+	template <class Callable, class... Args>
+	friend void call_once(once_flag &, Callable &&, Args &&...);
+public:
+	once_flag() noexcept = default;
+	once_flag(const once_flag &) = delete;
+	once_flag &operator=(const once_flag &) = delete;
+};
+
+template <class Callable, class... Args>
+void call_once(once_flag &flag, Callable &&callable, Args &&...args) {
+	lock_guard<mutex> guard(flag.m_);
+	if (!flag.done_) {
+		auto fn = bind(std::forward<Callable>(callable), std::forward<Args>(args)...);
+		fn();
+		flag.done_ = true;
+	}
+}
+
 enum class cv_status { no_timeout, timeout };
 
 class condition_variable {

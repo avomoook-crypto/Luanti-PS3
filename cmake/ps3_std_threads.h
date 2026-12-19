@@ -34,7 +34,7 @@ namespace ps3_thr {
 inline void sleep_us(long long us) {
 	if (us <= 0) return;
 #ifdef __PS3__
-	sysUsleep((usecond_t)us);
+	sysUsleep((u32)us);
 #else
 	::usleep((useconds_t)us);
 #endif

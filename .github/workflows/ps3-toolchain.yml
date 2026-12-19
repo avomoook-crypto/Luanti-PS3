@@ -367,18 +367,18 @@ jobs:
             test -f "$sysutil_src/exports.h"
             test -f "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" t "$sysutil_archive" | grep -qx 'sprx.o'
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \\
-              -mregnames -mcpu=cell -Wa,-mcell \\
-              -I"$sysutil_src" \\
-              -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \\
-              "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \\
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" -c -x assembler-with-cpp \
+              -mregnames -mcpu=cell -Wa,-mcell \
+              -I"$sysutil_src" \
+              -I"$RUNNER_TEMP/PSL1GHT-src/ppu/include" \
+              "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/common/exports.S" \
               -o "$RUNNER_TEMP/sprx.o"
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$RUNNER_TEMP/sprx.o" | \\
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$RUNNER_TEMP/sprx.o" | \
               grep -E 'cellSysutil|videoGetState|videoGetResolution|videoConfigure'
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" r "$sysutil_archive" "$RUNNER_TEMP/sprx.o"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ranlib" "$sysutil_archive"
             "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc-ar" t "$sysutil_archive" | grep -qx 'sprx.o'
-            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \\
+            "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" -g "$sysutil_archive" | \
               grep -E 'cellSysutil|videoGetState|videoGetResolution|videoConfigure'
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"

@@ -15,6 +15,7 @@ on:
       - "cmake/ps3_compat.h"
       - "cmake/ps3_std_threads.h"
       - "src/porting.h"
+      - "src/network/address.cpp"
       - "cmake/Modules/FindSDL2.cmake"
       - "cmake/Modules/FindLibzip.cmake"
       - "src/CMakeLists.txt"

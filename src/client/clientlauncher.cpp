@@ -27,6 +27,13 @@
 #include <ICameraSceneNode.h>
 #include <unordered_map>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_BOOT_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_BOOT_MARK(message) ((void)0)
+#endif
+
 #if USE_SOUND
 	#include "sound/sound_openal.h"
 #endif
@@ -97,22 +104,29 @@ ClientLauncher::~ClientLauncher()
 
 bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args)
 {
+	PS3_BOOT_MARK("09 ClientLauncher::run entered");
 	GameStartData start_data;
 	static_cast<GameParams &>(start_data) = game_params;
 
 	init_args(start_data, cmd_args);
+	PS3_BOOT_MARK("10 ClientLauncher init_args complete");
 
 	try {
+		PS3_BOOT_MARK("11 before init_engine");
 		init_engine();
+		PS3_BOOT_MARK("12 init_engine complete");
 	} catch (BaseException &e) {
 		errorstream << e.what() << std::endl;
 		RenderingEngine::showErrorMessageBox(e.what());
 		return false;
 	}
 
+	PS3_BOOT_MARK("13 before video driver sanity check");
 	sanity_check(m_rendering_engine->get_video_driver() != nullptr);
+	PS3_BOOT_MARK("14 video driver sanity check passed");
 
 	m_rendering_engine->setupTopLevelWindow();
+	PS3_BOOT_MARK("15 top level window setup complete");
 
 	// Create game callback for menus
 	g_gamecallback = new MainGameCallback();
@@ -123,7 +137,9 @@ bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args
 	g_sound_manager_singleton = createSoundManagerSingleton();
 #endif
 
+	PS3_BOOT_MARK("16 before init_input");
 	init_input();
+	PS3_BOOT_MARK("17 init_input complete");
 
 	guienv = m_rendering_engine->get_gui_env();
 	config_guienv();
@@ -133,7 +149,9 @@ bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args
 	g_settings->registerChangedCallback("smooth_scrolling", setting_changed_callback, this);
 
 	try {
+		PS3_BOOT_MARK("18 before FontEngine");
 		g_fontengine = new FontEngine(guienv);
+		PS3_BOOT_MARK("19 FontEngine created");
 	} catch (BaseException &e) {
 		errorstream << e.what() << std::endl;
 		RenderingEngine::showErrorMessageBox(e.what());

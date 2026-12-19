@@ -18,6 +18,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <ostream>
 #include <utility>
 #include <system_error>
 #include <cstdlib>
@@ -294,6 +295,14 @@ public:
 	id get_id() const noexcept { return joinable_ ? id(id_) : id(); }
 	static unsigned hardware_concurrency() noexcept { return 2; } // PS3: 2 PPU hardware threads
 };
+
+// Match the standard library's stream support for std::thread::id.
+// Luanti prints the current thread id in its assertion diagnostics.
+template <class CharT, class Traits>
+inline basic_ostream<CharT, Traits> &operator<<(basic_ostream<CharT, Traits> &os,
+		const thread::id &id) {
+	return os << id.value();
+}
 
 namespace this_thread {
 inline thread::id get_id() noexcept { return thread::id(ps3_thr::current_id()); }

@@ -741,6 +741,28 @@ void initializePaths()
 #if RUN_IN_PLACE
 	infostream << "Using relative paths (RUN_IN_PLACE)" << std::endl;
 
+#if defined(__PS3__)
+	// A PS3 SELF does not expose its executable through /proc/self/exe.
+	// Also, the console does not provide a login-shell HOME directory.
+	// Use the installed title directory for read-only game data and keep
+	// settings, worlds, and cache in a dedicated writable subdirectory.
+	const std::string ps3_usrdir = "/dev_hdd0/game/LUAN00001/USRDIR";
+	if (fs::IsDir(ps3_usrdir + DIR_DELIM "builtin")) {
+		path_share = ps3_usrdir;
+	} else {
+		// Some launchers may set a useful working directory even when the
+		// expected title path is mounted elsewhere.
+		char cwd[PATH_MAX] = {};
+		if (getCurrentWorkingDir(cwd, sizeof(cwd)) &&
+				fs::IsDir(std::string(cwd) + DIR_DELIM "builtin")) {
+			path_share = cwd;
+		} else {
+			FATAL_ERROR("Could not locate Luanti data under the PS3 title USRDIR");
+		}
+	}
+	path_user = ps3_usrdir + DIR_DELIM "user";
+	path_cache = path_user + DIR_DELIM "cache";
+#else
 	char buf[PATH_MAX];
 	bool success =
 		getCurrentExecPath(buf, sizeof(buf)) ||
@@ -781,6 +803,7 @@ void initializePaths()
 		path_user  = execpath;
 	}
 	path_cache = path_user + DIR_DELIM "cache";
+#endif // __PS3__
 
 #else
 	infostream << "Using system-wide paths (NOT RUN_IN_PLACE)" << std::endl;

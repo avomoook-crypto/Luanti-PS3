@@ -24,9 +24,11 @@
 #endif
 #if !defined(_WIN32)
 	#include <unistd.h>
-	#include <sys/utsname.h>
-	#if !defined(__ANDROID__)
-		#include <spawn.h>
+	#if !defined(__PS3__)
+		#include <sys/utsname.h>
+		#if !defined(__ANDROID__)
+			#include <spawn.h>
+		#endif
 	#endif
 #endif
 #if defined(__hpux)
@@ -289,6 +291,9 @@ static std::string detectSystemInfo()
 
 	oss << "Android/" << api << " " << osinfo.machine;
 	return oss.str();
+#elif defined(__PS3__)
+	// Newlib in the PSL1GHT toolchain does not provide <sys/utsname.h>.
+	return "PlayStation 3";
 #else /* POSIX */
 	struct utsname osinfo;
 	uname(&osinfo);
@@ -942,6 +947,9 @@ static bool open_uri(const std::string &uri)
 #elif defined(__ANDROID__)
 	openURIAndroid(uri.c_str());
 	return true;
+#elif defined(__PS3__)
+	// There is no desktop browser or file opener on the PS3 homebrew target.
+	return false;
 #elif defined(__APPLE__)
 	const char *argv[] = {"open", uri.c_str(), NULL};
 	return posix_spawnp(NULL, "open", NULL, NULL, (char**)argv,

@@ -13,6 +13,12 @@
 #ifdef SCHED_OTHER
 #undef SCHED_OTHER
 #endif
+#ifdef SCHED_FIFO
+#undef SCHED_FIFO
+#endif
+#ifdef SCHED_RR
+#undef SCHED_RR
+#endif
 #define _GLIBCXX_MUTEX 1
 #define _GLIBCXX_MUTEX_H 1
 #define _GLIBCXX_THREAD 1

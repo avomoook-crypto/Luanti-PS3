@@ -11,7 +11,6 @@
 #define _GLIBCXX_CONDITION_VARIABLE 1
 
 #include <pthread.h>
-#include <sched.h>
 #include <time.h>
 #include <errno.h>
 #include <stdint.h>
@@ -23,7 +22,9 @@
 #include <cstdlib>
 #ifdef __PS3__
 #include <sys/systime.h>   // sysUsleep
+#include <sys/thread.h>    // sysThreadYield
 #else
+#include <sched.h>
 #include <unistd.h>
 #endif
 
@@ -63,7 +64,7 @@ public:
 		uintptr_t self = (uintptr_t)pthread_self();
 		if (__atomic_load_n(&count_, __ATOMIC_ACQUIRE) > 0 &&
 				__atomic_load_n(&owner_, __ATOMIC_RELAXED) == self) {
-			++count_;
+			__atomic_add_fetch(&count_, 1u, __ATOMIC_ACQ_REL);
 			return;
 		}
 		pthread_mutex_lock(&m_);
@@ -74,7 +75,7 @@ public:
 		uintptr_t self = (uintptr_t)pthread_self();
 		if (__atomic_load_n(&count_, __ATOMIC_ACQUIRE) > 0 &&
 				__atomic_load_n(&owner_, __ATOMIC_RELAXED) == self) {
-			++count_;
+			__atomic_add_fetch(&count_, 1u, __ATOMIC_ACQ_REL);
 			return true;
 		}
 		if (pthread_mutex_trylock(&m_) != 0)
@@ -84,7 +85,7 @@ public:
 		return true;
 	}
 	void unlock() {
-		if (--count_ == 0) {
+		if (__atomic_sub_fetch(&count_, 1u, __ATOMIC_ACQ_REL) == 0) {
 			__atomic_store_n(&owner_, (uintptr_t)0, __ATOMIC_RELAXED);
 			pthread_mutex_unlock(&m_);
 		}
@@ -219,13 +220,19 @@ public:
 
 namespace this_thread {
 inline thread::id get_id() noexcept { return thread::id((uintptr_t)pthread_self()); }
-inline void yield() noexcept { sched_yield(); }
+inline void yield() noexcept {
+#ifdef __PS3__
+	sysThreadYield();
+#else
+	sched_yield();
+#endif
+}
 template <class Rep, class Period>
 void sleep_for(const chrono::duration<Rep, Period> &d) {
 	long long us = chrono::duration_cast<chrono::microseconds>(d).count();
-	if (us <= 0) { sched_yield(); return; }
+	if (us <= 0) { yield(); return; }
 #ifdef __PS3__
-	sysUsleep((usecond_t)us);
+	sysUsleep((u32)us);
 #else
 	::usleep((useconds_t)us);
 #endif

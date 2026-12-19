@@ -2,7 +2,7 @@
 // for a libstdc++ that was built without gthreads (_GLIBCXX_HAS_GTHREADS undefined).
 //
 // v2: no assumptions about the layout of pthread_t (it is a struct on PS3) and
-// no clock_gettime(): timed waits poll with sysUsleep instead of using absolute time.
+// timed waits poll with sysUsleep instead of using absolute-time APIs.
 #ifndef PS3_STD_THREADS_H
 #define PS3_STD_THREADS_H
 #ifdef __cplusplus

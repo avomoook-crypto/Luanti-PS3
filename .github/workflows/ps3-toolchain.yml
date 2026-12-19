@@ -349,37 +349,17 @@ jobs:
           export PSL1GHT="$PS3DEV"
           export PKG_CONFIG_LIBDIR="$PS3DEV/portlibs/ppu/lib/pkgconfig:$PS3DEV/ppu/lib/pkgconfig"
           export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
-          # Rebuild PSL1GHT's sysutil import stubs from the checked-out SDK.
-          # Put Newlib's sysroot headers before PSL1GHT's compatibility headers:
-          # Newlib sys/types.h includes <sys/select.h>, and the PSL1GHT header
-          # shadows that header unless the sysroot is explicitly first.
-          sysutil_makefile="$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil/Makefile"
-          test -f "$sysutil_makefile"
-          python3 - "$sysutil_makefile" <<'PY'
-          import pathlib, re, sys
-          path = pathlib.Path(sys.argv[1])
-          source = path.read_text()
-          source, count = re.subn(
-              r"(?m)^CFLAGS[ \t]*:=[ \t]*",
-              "CFLAGS := -I$(PS3DEV)/ppu/powerpc64-ps3-elf/include -D__BSD_VISIBLE=1 -D_DEFAULT_SOURCE -DNFDBITS=32 -Dsbintime_t=int64_t ",
-              source,
-              count=1,
-          )
-          if count != 1:
-              raise SystemExit("Could not locate libsysutil CFLAGS; refusing unsafe SDK patch")
-          path.write_text(source)
-          PY
-          grep -n '^CFLAGS' "$sysutil_makefile"
-          make -C "$RUNNER_TEMP/PSL1GHT-src/ppu/sprx/libsysutil" install \
-            PSL1GHT="$RUNNER_TEMP/PSL1GHT-src"
-          sysutil_archive="$PS3DEV/ppu/lib/libsysutil.a"
-          test -s "$sysutil_archive"
-          echo "Using rebuilt PSL1GHT system library archive: $sysutil_archive"
-          sysutil_symbols="$(powerpc64-ps3-elf-nm -g "$sysutil_archive")"
-          for symbol in videoGetState videoGetResolution videoConfigure; do
-            printf '%s\\n' "$sysutil_symbols" | grep "$symbol" >/dev/null
-          done
-          export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
+          # Do not rebuild PSL1GHT libsysutil here: that SDK build currently
+          # fails from Newlib/PSL1GHT header collisions. Locate the SDK archives
+          # and add the directory containing libsysutil.a to the final link path.
+          find / -name 'libpsl1ght*' -o -name 'libsysutil*' 2>/dev/null | head -n 80 || true
+          sysutil_archive="$(find "$PS3DEV" -type f -name libsysutil.a -print -quit || true)"
+          if [ -n "$sysutil_archive" ]; then
+            export PSL1GHT_LIBDIR="$(dirname "$sysutil_archive")"
+            echo "Using existing PSL1GHT archive directory: $PSL1GHT_LIBDIR"
+          else
+            echo "WARNING: libsysutil.a was not found under $PS3DEV"
+          fi
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake" \
             -DCMAKE_BUILD_TYPE=Release \

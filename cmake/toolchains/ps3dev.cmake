@@ -69,6 +69,12 @@ set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
 set(CMAKE_C_STANDARD_LIBRARIES_INIT
   "-lpthread -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 
+# The PS3 Newlib SDK has neither libdl nor libatomic. CMake's generic Unix
+# checks can incorrectly add both: CMAKE_DL_LIBS is inherited from the host,
+# and STATIC_LIBRARY try-compiles cannot validate whether -latomic links.
+set(CMAKE_DL_LIBS "")
+set(HAVE_LINK_ATOMIC FALSE CACHE BOOL "PS3 Newlib has no libatomic" FORCE)
+
 # PSL1GHT's PPU target does not provide pthreads by default. The PS3 build
 # workflow installs pthread-emb into the PPU portlibs prefix.
 set(THREADS_PREFER_PTHREAD_FLAG FALSE)

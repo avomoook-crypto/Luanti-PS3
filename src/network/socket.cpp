@@ -25,7 +25,11 @@ typedef int socklen_t;
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <fcntl.h>
+#ifdef __PS3__
+#include "../../cmake/ps3_poll.h"
+#else
 #include <poll.h>
+#endif
 #include <unistd.h>
 #include <arpa/inet.h>
 #define LAST_SOCKET_ERR() (errno)

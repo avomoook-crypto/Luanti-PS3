@@ -204,9 +204,11 @@ int main(int argc, char *argv[])
 		print_help(allowed_options);
 		return cmd_args_ok ? 0 : 1;
 	}
+#if defined(__PS3__)
 	ps3_boot_mark("02N help/error condition was false");
 #endif
 	if (cmd_args.getFlag("console")) {
+#if defined(__PS3__)
 		ps3_boot_mark("02O console flag true");
 #endif
 		porting::attachOrCreateConsole();

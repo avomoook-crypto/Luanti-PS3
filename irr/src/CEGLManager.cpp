@@ -115,8 +115,11 @@ bool CEGLManager::generateSurface()
 		return false;
 	}
 
+	// RSXGL does not export eglSwapInterval; PS3 presentation is paced by RSX.
+#if !defined(_IRR_PS3_PLATFORM_)
 	if (Params.Vsync)
 		eglSwapInterval(EglDisplay, 1);
+#endif
 
 	return true;
 }

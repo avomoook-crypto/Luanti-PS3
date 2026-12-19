@@ -136,7 +136,7 @@ static OptionList allowed_options;
 
 #if defined(__PS3__)
 // PS3-only startup diagnostics; markers are appended to USRDIR/boot.log.
-static void ps3_boot_mark(const char *message)
+void ps3_boot_mark(const char *message)
 {
 	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
 		O_WRONLY | O_CREAT | O_APPEND, 0666);

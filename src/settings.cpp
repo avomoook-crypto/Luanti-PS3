@@ -748,9 +748,15 @@ bool Settings::getNoEx(const std::string &name, std::string &val) const
 
 bool Settings::getFlag(const std::string &name) const
 {
+	// Avoid throwing for the normal case where a command-line flag is absent.
+	// This is especially important on platforms with limited C++ exception support.
+	if (!exists(name))
+		return false;
+
 	try {
 		return getBool(name);
-	} catch(SettingNotFoundException &e) {
+	} catch (SettingNotFoundException &e) {
+		// The setting may have been removed between exists() and getBool().
 		return false;
 	}
 }

@@ -16,6 +16,7 @@ on:
       - "cmake/ps3_std_threads.h"
       - "src/porting.h"
       - "src/porting.cpp"
+      - "src/main.cpp"
       - "src/filesys.cpp"
       - "src/ps3_compat.cpp"
       - "src/util/string.cpp"

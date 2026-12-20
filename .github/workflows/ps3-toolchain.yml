@@ -103,44 +103,82 @@ jobs:
           path.write_text(source)
           PY
           grep -nE 'sysutil/video.h|videoOutGet|videoGet(State|Resolution)|videoConfigure' src/library/egl.c
-          # Bypass GameOS display-state queries during EGL startup. On this PSL1GHT
-          # build the live videoGetState/videoGetResolution calls can stall before
-          # EGL returns a display. RSXGL will configure a cached 720p mode when
-          # it creates the window surface below.
+          # Keep RSXGL's real GameOS mode detection (same APIs used by the
+          # working PS3 Pong sample). Add durable file markers around each call
+          # so a black screen or hard hang identifies the exact stage.
           python3 - <<'PY'
           from pathlib import Path
+
           path = Path("src/library/egl.c")
           source = path.read_text()
+          if "extern void ps3_boot_mark_c(const char *message);" not in source:
+              marker = "#include <sysutil/video.h>"
+              if marker not in source:
+                  raise SystemExit("Cannot find PSL1GHT video include in RSXGL egl.c")
+              source = source.replace(
+                  marker,
+                  marker + "\nextern void ps3_boot_mark_c(const char *message);",
+                  1
+              )
 
-          display_start = source.index("eglGetDisplay(")
-          state_start = source.index("  // Get the video state:", display_start)
-          state_end = source.index("  RSXEGL_NOERROR(&rsxegl_display);", state_start)
-          replacement = """  // GameOS video-state queries can stall on some PSL1GHT setups.
-          // Use the PS3's standard 720p mode and configure it when the EGL
-          // window surface is created.
-          memset(&rsxegl_display.state, 0, sizeof(rsxegl_display.state));
-          rsxegl_display.state.displayMode.resolution = VIDEO_RESOLUTION_720;
-          rsxegl_display.resolution.width = 1280;
-          rsxegl_display.resolution.height = 720;
+          replacements = [
+              (
+                  "  // Get the video state:\n  if(videoGetState(0, 0, &rsxegl_display.state) != 0) {",
+                  '  ps3_boot_mark_c("G1 eglGetDisplay before videoGetState");\n'
+                  '  int ps3_video_state_result = videoGetState(0, 0, &rsxegl_display.state);\n'
+                  '  ps3_boot_mark_c("G2 eglGetDisplay after videoGetState");\n'
+                  '  if(ps3_video_state_result != 0) {'
+              ),
+              (
+                  "  if(videoGetResolution(rsxegl_display.state.displayMode.resolution, &rsxegl_display.resolution) != 0) {",
+                  '  ps3_boot_mark_c("G3 before videoGetResolution");\n'
+                  '  int ps3_video_resolution_result = videoGetResolution(rsxegl_display.state.displayMode.resolution, &rsxegl_display.resolution);\n'
+                  '  ps3_boot_mark_c("G4 after videoGetResolution");\n'
+                  '  if(ps3_video_resolution_result != 0) {'
+              ),
+              (
+                  "    int r = gcmInitBodyEx(&_rsx_gcm_context,rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);",
+                  '    ps3_boot_mark_c("G5 before gcmInitBodyEx");\n'
+                  '    int r = gcmInitBodyEx(&_rsx_gcm_context,rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);\n'
+                  '    ps3_boot_mark_c("G6 after gcmInitBodyEx");'
+              ),
+              (
+                  "    rsx_screen = nvfx_screen_create(0);",
+                  '    ps3_boot_mark_c("G7 before nvfx_screen_create");\n'
+                  '    rsx_screen = nvfx_screen_create(0);\n'
+                  '    ps3_boot_mark_c("G8 after nvfx_screen_create");'
+              )
+          ]
+          for old, new in replacements:
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit("Expected one RSXGL insertion point, found %d: %s" % (count, old[:90]))
+              source = source.replace(old, new, 1)
 
-          """
-          source = source[:state_start] + replacement + source[state_end:]
-
-          import re
-          source, count = re.subn(
-              r"(?m)^[ \t]*if\(videoGetState\(0, 0, &\(dpy -> state\)\)\)\s*\{\s*RSXEGL_ERROR\(EGL_BAD_ALLOC,EGL_NO_SURFACE\);\s*\}",
-              "  /* Keep the cached 720p dimensions; do not query GameOS video state again. */",
-              source
+          # Also instrument the second video-state read after videoConfigure.
+          post_configure = "  if(videoGetState(0, 0, &(dpy -> state))) {"
+          if source.count(post_configure) != 1:
+              raise SystemExit("Could not locate RSXGL post-videoConfigure state read")
+          source = source.replace(
+              post_configure,
+              '  ps3_boot_mark_c("G9 before post-configure videoGetState");\n'
+              '  if(videoGetState(0, 0, &(dpy -> state))) {\n'
+              '    ps3_boot_mark_c("G10 post-configure videoGetState failed");',
+              1
           )
-          if count != 1:
-              raise SystemExit("Could not uniquely remove RSXGL post-configure videoGetState call")
+          close = "  RSXEGL_NOERROR(&rsxegl_surface);"
+          if source.count(close) != 1:
+              raise SystemExit("Could not locate successful EGL surface return")
+          source = source.replace(
+              close,
+              '  ps3_boot_mark_c("G11 EGL surface setup complete");\n' + close,
+              1
+          )
 
-          if "videoGetState(" in source or "videoGetResolution(" in source:
-              raise SystemExit("RSXGL still contains a live video-state query")
-          if "VIDEO_RESOLUTION_720" not in source or "resolution.width = 1280" not in source:
-              raise SystemExit("RSXGL 720p fallback patch did not apply")
+          if "VIDEO_RESOLUTION_720" in source and "resolution.width = 1280" in source:
+              raise SystemExit("Unexpected hardcoded 720p fallback remains in RSXGL source")
           path.write_text(source)
-          print("Patched RSXGL EGL startup to use cached 1280x720 mode")
+          print("Added RSXGL durable diagnostics; retained real GameOS video mode")
           PY
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           export PSL1GHT="${PSL1GHT:-$PS3DEV}"

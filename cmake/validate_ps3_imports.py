@@ -1,57 +1,83 @@
 #!/usr/bin/env python3
 """Validate PS3 import FNID/stub pairing one .lib.stub record at a time.
 
-The import record gives the start of a library's FNID run and stub run.
-PSL1GHT's sprxlinker determines the run length from the next library FNID
-start; this script mirrors that rule, then checks each function name in the
-two corresponding spans.
+PSL1GHT's sprxlinker reads each library's FNID start from its .lib.stub
+record and infers the run length from the next greater FNID start. This
+checker mirrors that rule for both the FNID and stub sections, and compares
+the function symbols at the corresponding entries.
 """
 import pathlib
 import re
 import struct
 import subprocess
 import sys
-import tempfile
 
 if len(sys.argv) != 2:
     raise SystemExit("usage: validate_ps3_imports.py <unstripped-ppu-elf>")
 
 elf = pathlib.Path(sys.argv[1])
 NM = "powerpc64-ps3-elf-nm"
-READELF = "powerpc64-ps3-elf-readelf"
-OBJCOPY = "powerpc64-ps3-elf-objcopy"
 
-def section_info(readelf_text, section_name):
-    pattern = (
-        r"^\s*\[\s*\d+\]\s+" + re.escape(section_name) +
-        r"\s+\S+\s+([0-9a-fA-F]+)\s+[0-9a-fA-F]+\s+([0-9a-fA-F]+)"
-    )
-    match = re.search(pattern, readelf_text, re.MULTILINE)
-    if not match:
-        raise SystemExit("Missing ELF section: " + section_name)
-    return int(match.group(1), 16), int(match.group(2), 16)
+def read_elf_sections(path):
+    data = path.read_bytes()
+    if len(data) < 64 or data[:4] != b"\x7fELF":
+        raise SystemExit("Input is not an ELF file")
+    if data[4] != 2 or data[5] != 2:
+        raise SystemExit("Expected a 64-bit, big-endian PS3 PPU ELF")
+    shoff = struct.unpack_from(">Q", data, 40)[0]
+    shentsize, shnum, shstrndx = struct.unpack_from(">HHH", data, 58)
+    expected_size = struct.calcsize(">IIQQQQIIQQ")
+    if shentsize < expected_size or shnum == 0 or shstrndx >= shnum:
+        raise SystemExit("Invalid or unsupported ELF section-header table")
+    if shoff + shentsize * shnum > len(data):
+        raise SystemExit("ELF section-header table extends beyond end of file")
 
-def dump_section(tempdir, section_name):
-    output = pathlib.Path(tempdir) / (section_name.replace(".", "_") + ".bin")
-    subprocess.run(
-        [OBJCOPY, "--dump-section", section_name + "=" + str(output), str(elf)],
-        check=True,
-    )
-    return output.read_bytes()
+    headers = []
+    for index in range(shnum):
+        offset = shoff + index * shentsize
+        headers.append(struct.unpack_from(">IIQQQQIIQQ", data, offset))
 
-readelf_text = subprocess.check_output([READELF, "-SW", str(elf)], text=True)
-fnid_addr, fnid_size = section_info(readelf_text, ".rodata.sceFNID")
-stub_addr, stub_size = section_info(readelf_text, ".data.sceFStub")
-resident_addr, resident_size = section_info(readelf_text, ".rodata.sceResident")
-libstub_addr, libstub_size = section_info(readelf_text, ".lib.stub")
+    shstr_header = headers[shstrndx]
+    shstr_offset, shstr_size = shstr_header[4], shstr_header[5]
+    shstr = data[shstr_offset:shstr_offset + shstr_size]
+    sections = {}
+    for header in headers:
+        name_offset = header[0]
+        if name_offset >= len(shstr):
+            continue
+        end = shstr.find(b"\0", name_offset)
+        if end < 0:
+            continue
+        name = shstr[name_offset:end].decode("ascii", errors="replace")
+        if name:
+            address, offset, size = header[3], header[4], header[5]
+            if offset + size > len(data):
+                raise SystemExit("ELF section " + name + " extends beyond end of file")
+            sections[name] = (address, data[offset:offset + size])
+    return sections
 
-if fnid_size % 4 or stub_size % 4:
+sections = read_elf_sections(elf)
+required = (".rodata.sceResident", ".rodata.sceFNID", ".lib.stub", ".data.sceFStub")
+for name in required:
+    if name not in sections:
+        raise SystemExit("Missing ELF section: " + name)
+
+resident_addr, resident_data = sections[".rodata.sceResident"]
+fnid_addr, fnid_data = sections[".rodata.sceFNID"]
+_, libstub_data = sections[".lib.stub"]
+stub_addr, stub_data = sections[".data.sceFStub"]
+
+if len(fnid_data) % 4 or len(stub_data) % 4:
     raise SystemExit("FNID/stub section size is not a multiple of four bytes")
+if len(libstub_data) % 44:
+    raise SystemExit(
+        ".lib.stub size is not a whole number of 44-byte PSL1GHT import records: "
+        + str(len(libstub_data))
+    )
 
 nm_text = subprocess.check_output([NM, "-an", str(elf)], text=True)
 fnid_symbols = {}
 slot_symbols = {}
-symbols_at_address = {}
 for line in nm_text.splitlines():
     fields = line.split()
     if len(fields) < 3:
@@ -65,24 +91,11 @@ for line in nm_text.splitlines():
         fnid_symbols.setdefault(address, set()).add(symbol[:-5])
     elif symbol.endswith("_stub"):
         slot_symbols.setdefault(address, set()).add(symbol[:-5])
-    else:
-        symbols_at_address.setdefault(address, set()).add(symbol)
 
-with tempfile.TemporaryDirectory(prefix="ps3-import-check-") as tempdir:
-    libstub_data = dump_section(tempdir, ".lib.stub")
-    resident_data = dump_section(tempdir, ".rodata.sceResident")
-
-if len(libstub_data) % 44:
-    raise SystemExit(
-        ".lib.stub size is not a whole number of 44-byte PSL1GHT import records: "
-        + str(len(libstub_data))
-    )
 record_count = len(libstub_data) // 44
 if record_count == 0:
     raise SystemExit("No PS3 library import records found")
 
-# sprxlinker.c's packed Stub is 44 bytes:
-# I header1, H header2, H imports, then nine big-endian 32-bit fields.
 records = []
 for index in range(record_count):
     fields = struct.unpack_from(">IHH9I", libstub_data, index * 44)
@@ -91,17 +104,16 @@ for index in range(record_count):
         raise SystemExit("Import record " + str(index) + " has a null FNID/stub pointer")
     if fnid_start % 4 or slot_start % 4:
         raise SystemExit("Import record " + str(index) + " has an unaligned table pointer")
-    name = ""
     name_offset = name_ptr - resident_addr
-    if 0 <= name_offset < len(resident_data):
-        raw_name = resident_data[name_offset:].split(b"\0", 1)[0]
-        name = raw_name.decode("ascii", errors="replace")
+    if not (0 <= name_offset < len(resident_data)):
+        raise SystemExit(
+            "Import record " + str(index) +
+            " has a library-name pointer outside .rodata.sceResident"
+        )
+    raw_name = resident_data[name_offset:].split(b"\0", 1)[0]
+    name = raw_name.decode("ascii", errors="replace")
     if not name:
-        aliases = [
-            value for value in symbols_at_address.get(fnid_start, set())
-            if not value.startswith(".")
-        ]
-        name = sorted(aliases)[0] if aliases else "library@" + hex(fnid_start)
+        raise SystemExit("Import record " + str(index) + " has an empty library name")
     records.append({
         "name": name,
         "fnid_start": fnid_start,
@@ -116,8 +128,8 @@ if len(set(fnid_starts)) != len(fnid_starts):
 if len(set(slot_starts)) != len(slot_starts):
     raise SystemExit("Duplicate library stub start pointers in .lib.stub")
 
-fnid_end = fnid_addr + fnid_size
-slot_end = stub_addr + stub_size
+fnid_end = fnid_addr + len(fnid_data)
+stub_end = stub_addr + len(stub_data)
 
 def span_count(start, starts, section_start, section_end, label):
     if start < section_start or start >= section_end:
@@ -131,7 +143,8 @@ def span_count(start, starts, section_start, section_end, label):
 errors = []
 checked_fnid_addresses = set()
 checked_slot_addresses = set()
-total_imports = 0
+total_fnids = 0
+total_slots = 0
 
 print("PS3 import table, checked per library:")
 print("{:<28} {:>7} {:>7}  {}".format("Library", "FNIDs", "Stubs", "Result"))
@@ -140,8 +153,9 @@ for record in sorted(records, key=lambda item: item["name"]):
     fnid_start = record["fnid_start"]
     slot_start = record["slot_start"]
     fnid_count = span_count(fnid_start, fnid_starts, fnid_addr, fnid_end, "FNID")
-    slot_count = span_count(slot_start, slot_starts, stub_addr, slot_end, "stub")
-    total_imports += fnid_count
+    slot_count = span_count(slot_start, slot_starts, stub_addr, stub_end, "stub")
+    total_fnids += fnid_count
+    total_slots += slot_count
     library_errors = []
 
     if fnid_count != slot_count:
@@ -176,18 +190,15 @@ for record in sorted(records, key=lambda item: item["name"]):
         errors.append(record["name"] + ": " + error)
         print("  ERROR: " + error)
 
-if total_imports != fnid_size // 4:
+if total_fnids != len(fnid_data) // 4:
     errors.append(
-        "library FNID spans cover " + str(total_imports) +
-        " entries, but .rodata.sceFNID contains " + str(fnid_size // 4)
+        "library FNID spans cover " + str(total_fnids) +
+        " entries, but .rodata.sceFNID contains " + str(len(fnid_data) // 4)
     )
-if sum(
-    span_count(record["slot_start"], slot_starts, stub_addr, slot_end, "stub")
-    for record in records
-) != stub_size // 4:
+if total_slots != len(stub_data) // 4:
     errors.append(
-        "library stub spans do not cover all " + str(stub_size // 4) +
-        " entries in .data.sceFStub"
+        "library stub spans cover " + str(total_slots) +
+        " entries, but .data.sceFStub contains " + str(len(stub_data) // 4)
     )
 
 unmapped_fnids = set(fnid_symbols) - checked_fnid_addresses
@@ -208,6 +219,6 @@ if errors:
 print(
     "PASS: {} libraries, {} matched import entries; "
     ".rodata.sceFNID and .data.sceFStub are fully covered.".format(
-        record_count, total_imports
+        record_count, total_fnids
     )
 )

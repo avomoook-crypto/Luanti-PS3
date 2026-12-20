@@ -166,12 +166,12 @@ jobs:
               '    ps3_boot_mark_c("G10 post-configure videoGetState failed");',
               1
           )
-          close = "  RSXEGL_NOERROR(&rsxegl_surface);"
+          close = "  RSXEGL_NOERROR(surface);"
           if source.count(close) != 1:
               raise SystemExit("Could not locate successful EGL surface return")
           source = source.replace(
               close,
-              '  ps3_boot_mark_c("G11 EGL surface setup complete");\n' + close,
+              '  ps3_boot_mark_c("G11 EGL surface setup complete");\\n' + close,
               1
           )
 

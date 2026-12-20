@@ -54,7 +54,7 @@ logger_decl = 'extern void ps3_boot_mark_c(const char *message);'
 logger_count = source.count(logger_decl)
 if logger_count == 0:
     source = source.replace(
-        video_header, video_header + "\\n" + logger_decl, 1
+        video_header, video_header + "\n" + logger_decl, 1
     )
 elif logger_count != 1:
     raise SystemExit("Expected at most one PS3 boot logger declaration")
@@ -132,7 +132,7 @@ int rsxglPreparePS3Video(void)
     }
     ps3_boot_mark_c("V1 after videoGetState");
 
-    if(rsxegl_display.state.state != 0) {
+    if(rsxegl_display.state.state != VIDEO_STATE_ENABLED) {
       ps3_boot_mark_c("V2 video state is not ready");
       return -4;
     }

@@ -502,6 +502,7 @@ jobs:
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"
           fi
+          # Stamp the console log with the exact Actions run and source revision.
           printf '#define LUANTI_PS3_BUILD_ID "run=%s sha=%s"\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$GITHUB_WORKSPACE/src/ps3_build_id.h"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake" \

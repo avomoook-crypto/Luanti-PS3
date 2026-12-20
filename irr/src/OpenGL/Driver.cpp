@@ -164,13 +164,37 @@ COpenGL3DriverBase::COpenGL3DriverBase(const SIrrlichtCreationParameters &params
 		return;
 
 	ContextManager->grab();
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4C before driver generateSurface");
+#endif
 	ContextManager->generateSurface();
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4D after driver generateSurface");
+	ps3_boot_mark("D4E before driver generateContext");
+#endif
 	ContextManager->generateContext();
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4F after driver generateContext");
+#endif
 	ExposedData = ContextManager->getContext();
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4G before driver activateContext");
+#endif
 	ContextManager->activateContext(ExposedData, false);
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4H after driver activateContext");
+	ps3_boot_mark("D4I before GL.LoadAllProcedures");
+#endif
 	GL.LoadAllProcedures(ContextManager);
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4J after GL.LoadAllProcedures");
+	ps3_boot_mark("D4K before TEST_GL_ERROR");
+#endif
 
 	TEST_GL_ERROR(this);
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4L after TEST_GL_ERROR");
+#endif
 }
 
 COpenGL3DriverBase::~COpenGL3DriverBase()

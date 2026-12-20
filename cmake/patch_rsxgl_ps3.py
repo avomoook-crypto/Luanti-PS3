@@ -164,6 +164,10 @@ int rsxglPreparePS3Video(void)
     snprintf(video_state_log, sizeof(video_state_log),
         "V2 videoGetNumberOfDevice ret/count=%d", device_count);
     ps3_boot_mark_c(video_state_log);
+    if(device_count <= 0) {
+      ps3_boot_mark_c("V2B no primary video device detected");
+      return -4;
+    }
 
     avail_1080 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_1080, VIDEO_ASPECT_AUTO, 0);
     avail_720 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_720, VIDEO_ASPECT_AUTO, 0);
@@ -174,26 +178,45 @@ int rsxglPreparePS3Video(void)
         avail_1080, avail_720, avail_576, avail_480);
     ps3_boot_mark_c(video_state_log);
 
+    // Match the working PS3 Pong path: videoGetState() may return a
+    // usable current display mode even when this state byte is not ENABLED.
+    // Trust the detected primary device plus the reported/available mode
+    // below; do not reject the display solely on this state field.
     if(rsxegl_display.state.state != VIDEO_STATE_ENABLED) {
-      ps3_boot_mark_c("V2B video state is not VIDEO_STATE_ENABLED");
-      return -4;
+      ps3_boot_mark_c("V2B state byte is not ENABLED; continuing with detected display mode");
     }
 
     ps3_boot_mark_c("V3 before local video resolution mapping");
     switch(rsxegl_display.state.displayMode.resolution) {
       case VIDEO_RESOLUTION_1080:
+        if(avail_1080 <= 0) {
+          ps3_boot_mark_c("V3A current 1080p mode is not available");
+          return -5;
+        }
         rsxegl_display.resolution.width = 1920;
         rsxegl_display.resolution.height = 1080;
         break;
       case VIDEO_RESOLUTION_720:
+        if(avail_720 <= 0) {
+          ps3_boot_mark_c("V3A current 720p mode is not available");
+          return -5;
+        }
         rsxegl_display.resolution.width = 1280;
         rsxegl_display.resolution.height = 720;
         break;
       case VIDEO_RESOLUTION_480:
+        if(avail_480 <= 0) {
+          ps3_boot_mark_c("V3A current 480p mode is not available");
+          return -5;
+        }
         rsxegl_display.resolution.width = 720;
         rsxegl_display.resolution.height = 480;
         break;
       case VIDEO_RESOLUTION_576:
+        if(avail_576 <= 0) {
+          ps3_boot_mark_c("V3A current 576p mode is not available");
+          return -5;
+        }
         rsxegl_display.resolution.width = 720;
         rsxegl_display.resolution.height = 576;
         break;

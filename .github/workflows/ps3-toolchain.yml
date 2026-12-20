@@ -579,46 +579,21 @@ jobs:
           echo "=== Luanti imported PS3 system symbols (unstripped linked ELF) ==="
           powerpc64-ps3-elf-nm -an "$RUNNER_TEMP/luanti-unstripped.elf" | \
             grep -iE 'videoGet|videoConfigure|videoGetResolutionAvailability|sysUtil|cellPad' || true
-          echo "=== videoGetState stub disassembly ==="
+          echo "=== videoGetState wrapper descriptor disassembly ==="
           powerpc64-ps3-elf-objdump -d "$RUNNER_TEMP/luanti-unstripped.elf" | \
-            grep -A12 -B2 -E '<(videoGetState|_videoGetState)>:' || true
+            grep -A8 -B2 -E '<videoGetState>:' || true
+          echo "=== actual videoGetState trampoline code ==="
+          powerpc64-ps3-elf-objdump -d "$RUNNER_TEMP/luanti-unstripped.elf" | \
+            grep -A20 -B2 -E '<__videoGetState>:' || true
           echo "=== videoGetResolution stub disassembly ==="
           powerpc64-ps3-elf-objdump -d "$RUNNER_TEMP/luanti-unstripped.elf" | \
             grep -A12 -B2 -E '<(videoGetResolution|_videoGetResolution)>:' || true
           echo "=== Unstripped Luanti ELF section table ==="
           powerpc64-ps3-elf-readelf -SW "$RUNNER_TEMP/luanti-unstripped.elf"
-          # Validate that every PS3 import's FNID and loader-patched slot have
-          # identical ordering. This catches malformed lv2.ld layouts pre-PKG.
-          python3 - "$RUNNER_TEMP/luanti-unstripped.elf" <<'PY'
-          import subprocess, sys
-          nm = subprocess.check_output(
-              ["powerpc64-ps3-elf-nm", "-an", sys.argv[1]],
-              text=True
-          )
-          def ordered_symbols(suffix):
-              entries = []
-              for line in nm.splitlines():
-                  fields = line.split()
-                  if len(fields) >= 3 and fields[-1].endswith(suffix):
-                      try:
-                          address = int(fields[0], 16)
-                      except ValueError:
-                          continue
-                      entries.append((address, fields[-1][:-len(suffix)]))
-              return [name for _, name in sorted(entries)]
-          fnids = ordered_symbols("_fnid")
-          slots = ordered_symbols("_stub")
-          if not fnids or len(fnids) != len(slots) or fnids != slots:
-              print("PS3 import FNID count:", len(fnids))
-              print("PS3 import slot count:", len(slots))
-              for i, (left, right) in enumerate(zip(fnids, slots)):
-                  if left != right:
-                      print("First import order mismatch at index", i,
-                            "FNID=", left, "slot=", right)
-                      break
-              raise SystemExit("PS3 import FNID/slot ordering mismatch; refusing to package")
-          print("PS3 import FNID/slot order verified:", len(fnids), "matching imports")
-          PY
+          # Compare each library's FNID span and stub span through its .lib.stub
+          # record. Global nm symbol lists include unrelated stub labels and are
+          # not a valid cross-section pairing check.
+          python3 "$GITHUB_WORKSPACE/cmake/validate_ps3_imports.py" "$RUNNER_TEMP/luanti-unstripped.elf"
           powerpc64-ps3-elf-strip "$stage/luanti" -o "$RUNNER_TEMP/luanti-stripped.elf"
           # PSL1GHT requires the ELF's PS3 import stubs to be SPRX-linked before
           # make_self_npdrm. Validate the required sections before modifying it.

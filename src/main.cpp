@@ -8,6 +8,7 @@
 	#include <fcntl.h>
 	#include <sysutil/video.h>
 	#include <unistd.h>
+	#include "ps3_build_id.h"
 #endif
 #include "irrlichttypes_bloated.h"
 #include "chat_interface.h"
@@ -138,6 +139,20 @@ static OptionList allowed_options;
 
 #if defined(__PS3__)
 // PS3-only startup diagnostics; markers are appended to USRDIR/boot.log.
+void ps3_boot_log_start()
+{
+	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
+		O_WRONLY | O_CREAT | O_TRUNC, 0666);
+	if (fd < 0)
+		return;
+	const char *message = "BUILD " LUANTI_PS3_BUILD_ID "\n";
+	size_t len = 0;
+	while (message[len] != '\0')
+		++len;
+	(void)::write(fd, message, len);
+	(void)::close(fd);
+}
+
 void ps3_boot_mark(const char *message)
 {
 	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
@@ -180,8 +195,31 @@ int main(int argc, char *argv[])
 {
 	int retval;
 #if defined(__PS3__)
-	ps3_boot_mark("01 main entered");
-
+	// Probe video before any Luanti, SDL, or Irrlicht startup code.
+	ps3_boot_log_start();
+	ps3_boot_mark("V0 before videoGetState");
+	const int ps3_video_state_rc = videoGetState(0, 0, &g_ps3_video_state);
+	char ps3_video_log[192];
+	std::snprintf(ps3_video_log, sizeof(ps3_video_log),
+		"V1 ret=%d state=%u resolution=%u scan=%u conversion=%u aspect=%u refresh=%u",
+		ps3_video_state_rc, (unsigned int)g_ps3_video_state.state,
+		(unsigned int)g_ps3_video_state.displayMode.resolution,
+		(unsigned int)g_ps3_video_state.displayMode.scanMode,
+		(unsigned int)g_ps3_video_state.displayMode.conversion,
+		(unsigned int)g_ps3_video_state.displayMode.aspect,
+		(unsigned int)g_ps3_video_state.displayMode.refreshRates);
+	ps3_boot_mark(ps3_video_log);
+	ps3_boot_mark("V2 before videoGetResolution");
+	const int ps3_video_resolution_rc = videoGetResolution(
+		g_ps3_video_state.displayMode.resolution, &g_ps3_video_resolution);
+	std::snprintf(ps3_video_log, sizeof(ps3_video_log),
+		"V3 ret=%d width=%u height=%u",
+		ps3_video_resolution_rc, (unsigned int)g_ps3_video_resolution.width,
+		(unsigned int)g_ps3_video_resolution.height);
+	ps3_boot_mark(ps3_video_log);
+	g_ps3_video_info_valid = (ps3_video_state_rc == 0 && ps3_video_resolution_rc == 0);
+	ps3_boot_mark(g_ps3_video_info_valid ? "V4 cached video mode ready" : "V4 cached video mode unavailable");
+	ps3_boot_mark("01 main entered after early video probe");
 #endif
 	debug_set_exception_handler();
 
@@ -191,24 +229,6 @@ int main(int argc, char *argv[])
 	porting::osSpecificInit();
 #if defined(__PS3__)
 	ps3_boot_mark("02 osSpecificInit complete");
-	ps3_boot_mark("V0 before early videoGetState");
-	const int ps3_video_state_rc = videoGetState(0, 0, &g_ps3_video_state);
-	char ps3_video_log[96];
-	std::snprintf(ps3_video_log, sizeof(ps3_video_log), "V1 videoGetState ret=%d state=%u resolution=%u",
-		ps3_video_state_rc, (unsigned int)g_ps3_video_state.state,
-		(unsigned int)g_ps3_video_state.displayMode.resolution);
-	ps3_boot_mark(ps3_video_log);
-	if (ps3_video_state_rc == 0 && g_ps3_video_state.state == 0) {
-		ps3_boot_mark("V2 before early videoGetResolution");
-		const int ps3_video_resolution_rc = videoGetResolution(
-			g_ps3_video_state.displayMode.resolution, &g_ps3_video_resolution);
-		std::snprintf(ps3_video_log, sizeof(ps3_video_log), "V3 videoGetResolution ret=%d width=%u height=%u",
-			ps3_video_resolution_rc, (unsigned int)g_ps3_video_resolution.width,
-			(unsigned int)g_ps3_video_resolution.height);
-		ps3_boot_mark(ps3_video_log);
-		g_ps3_video_info_valid = (ps3_video_resolution_rc == 0);
-	}
-	ps3_boot_mark(g_ps3_video_info_valid ? "V4 cached video mode ready" : "V4 cached video mode unavailable");
 #endif
 
 #if defined(__PS3__)

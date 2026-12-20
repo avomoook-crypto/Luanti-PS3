@@ -180,7 +180,7 @@ jobs:
               raise SystemExit("RSXGL still makes direct video-mode queries instead of using the early cache")
           if "ps3_get_cached_video_info" not in source:
               raise SystemExit("RSXGL cached video-mode helper was not installed")
-          if source.index("int r = gcmInitBodyEx") > source.index("G5 before gcmInitBodyEx"):
+          if source.index("G5 before gcmInitBodyEx") > source.index("int r = gcmInitBodyEx"):
               raise SystemExit("GCM initialization marker order is invalid")
           if "VIDEO_RESOLUTION_720" in source and "resolution.width = 1280" in source:
               raise SystemExit("Unexpected hardcoded 720p fallback remains in RSXGL source")
@@ -502,6 +502,7 @@ jobs:
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"
           fi
+          printf '#define LUANTI_PS3_BUILD_ID "run=%s sha=%s"\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$GITHUB_WORKSPACE/src/ps3_build_id.h"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
             -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/cmake/toolchains/ps3dev.cmake" \
             -DCMAKE_BUILD_TYPE=Release \

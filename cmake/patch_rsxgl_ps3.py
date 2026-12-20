@@ -11,7 +11,7 @@ if source.count(video_header) != 1:
     raise SystemExit("Expected exactly one PSL1GHT video header include")
 source = source.replace(
     video_header,
-    video_header + "\\nextern void ps3_boot_mark_c(const char *message);",
+    video_header + "\nextern void ps3_boot_mark_c(const char *message);",
     1
 )
 

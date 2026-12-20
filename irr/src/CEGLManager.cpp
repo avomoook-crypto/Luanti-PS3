@@ -35,6 +35,8 @@ CEGLManager::~CEGLManager()
 bool CEGLManager::initialize(const SIrrlichtCreationParameters &params, const SExposedVideoData &data)
 {
 	EGL_PS3_BOOT_MARK("E1 EGL initialize entered");
+	// RSXGL must initialize GCM before querying the GameOS video mode.
+	// The build-time RSXGL patch enforces this order in eglInitialize().
 	// store new data
 	Params = params;
 	Data = data;

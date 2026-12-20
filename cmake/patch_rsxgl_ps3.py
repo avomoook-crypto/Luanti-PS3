@@ -46,7 +46,7 @@ else:
 
 if source.count(video_header) != 1:
     raise SystemExit("Expected exactly one PSL1GHT video header include")
-if "#include <stdio.h>" not in source:
+if "#include <stdio.h>\n#include <string.h>" not in source:
     source = source.replace(video_header, video_header + "\n#include <stdio.h>", 1)
 if any(name in source for name in (
         "videoOutGetState", "videoOutGetResolution", "videoOutConfigure")):
@@ -130,21 +130,52 @@ int rsxglPreparePS3Video(void)
   }
 
   if(!rsxegl_video_ready) {
-    char video_state_log[128];
-    ps3_boot_mark_c("V0 before videoGetState (after rsxInit)");
+    char video_state_log[256];
+    char raw_state_log[160];
+    unsigned char *state_bytes = (unsigned char *)&rsxegl_display.state;
+    size_t state_i;
+    int device_count;
+    int avail_1080, avail_720, avail_576, avail_480;
+
+    memset(&rsxegl_display.state, 0xAA, sizeof(rsxegl_display.state));
+    ps3_boot_mark_c("V0 before videoGetState (after rsxInit; state prefilled AA)");
     ret = videoGetState(0,0,&rsxegl_display.state);
     snprintf(video_state_log, sizeof(video_state_log),
         "V1 videoGetState ret=%d state=%u resolution_id=%u",
         ret, (unsigned)rsxegl_display.state.state,
         (unsigned)rsxegl_display.state.displayMode.resolution);
     ps3_boot_mark_c(video_state_log);
+
+    raw_state_log[0] = '\\0';
+    for(state_i = 0; state_i < sizeof(rsxegl_display.state); ++state_i) {
+      char byte_text[4];
+      snprintf(byte_text, sizeof(byte_text), "%02X", state_bytes[state_i]);
+      if(state_i != 0) strncat(raw_state_log, " ", sizeof(raw_state_log) - strlen(raw_state_log) - 1);
+      strncat(raw_state_log, byte_text, sizeof(raw_state_log) - strlen(raw_state_log) - 1);
+    }
+    ps3_boot_mark_c(raw_state_log);
+
     if(ret != 0) {
       ps3_boot_mark_c("V1A videoGetState returned an error");
       return -3;
     }
 
-    if(rsxegl_display.state.state != 0) {
-      ps3_boot_mark_c("V2 video state is not ready");
+    device_count = videoGetNumberOfDevice(VIDEO_PRIMARY);
+    snprintf(video_state_log, sizeof(video_state_log),
+        "V2 videoGetNumberOfDevice ret/count=%d", device_count);
+    ps3_boot_mark_c(video_state_log);
+
+    avail_1080 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_1080, VIDEO_ASPECT_AUTO, 0);
+    avail_720 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_720, VIDEO_ASPECT_AUTO, 0);
+    avail_576 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_576, VIDEO_ASPECT_AUTO, 0);
+    avail_480 = videoGetResolutionAvailability(VIDEO_PRIMARY, VIDEO_RESOLUTION_480, VIDEO_ASPECT_AUTO, 0);
+    snprintf(video_state_log, sizeof(video_state_log),
+        "V2A resolution availability ret: 1080=%d 720=%d 576=%d 480=%d",
+        avail_1080, avail_720, avail_576, avail_480);
+    ps3_boot_mark_c(video_state_log);
+
+    if(rsxegl_display.state.state != VIDEO_STATE_ENABLED) {
+      ps3_boot_mark_c("V2B video state is not VIDEO_STATE_ENABLED");
       return -4;
     }
 

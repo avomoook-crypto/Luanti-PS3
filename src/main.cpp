@@ -151,6 +151,12 @@ void ps3_boot_mark(const char *message)
 }
 #endif
 
+// C-linkage entry point used by the C-based RSXGL library for freeze diagnostics.
+extern "C" void ps3_boot_mark_c(const char *message)
+{
+	ps3_boot_mark(message);
+}
+
 int main(int argc, char *argv[])
 {
 	int retval;

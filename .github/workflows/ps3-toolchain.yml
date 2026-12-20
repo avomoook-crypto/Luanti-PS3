@@ -129,7 +129,7 @@ jobs:
           display_end = source.index(display_end_marker, display_start) + len(display_end_marker)
           if display_start < 0 or display_end < len(display_end_marker):
               raise SystemExit("Could not locate original video query in eglGetDisplay")
-          source = source[:display_start] + "  // Video state is queried after GCM/RSX initialization.\\n" + display_end_marker + source[display_end:]
+          source = source[:display_start] + "  // Video state is queried after GCM/RSX initialization.\n" + display_end_marker + source[display_end:]
           gcm_call = "    int r = gcmInitBodyEx(&_rsx_gcm_context,rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);"
           if source.count(gcm_call) != 1:
               raise SystemExit("Could not find RSXGL GCM initialization call")

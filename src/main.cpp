@@ -157,7 +157,6 @@ extern "C" void ps3_boot_mark_c(const char *message)
 {
 	ps3_boot_mark(message);
 }
-}
 #endif
 
 int main(int argc, char *argv[])

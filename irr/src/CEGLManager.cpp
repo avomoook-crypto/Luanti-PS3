@@ -560,6 +560,15 @@ const SExposedVideoData &CEGLManager::getContext() const
 
 void *CEGLManager::getProcAddress(const std::string &procName)
 {
+#ifdef _IRR_PS3_PLATFORM_
+	static unsigned int lookupCount = 0;
+	++lookupCount;
+	if ((lookupCount & 15U) == 1U) {
+		char marker[96];
+		snprintf(marker, sizeof(marker), "PGL lookup %u: %.48s", lookupCount, procName.c_str());
+		EGL_PS3_BOOT_MARK(marker);
+	}
+#endif
 	return (void *)eglGetProcAddress(procName.c_str());
 }
 

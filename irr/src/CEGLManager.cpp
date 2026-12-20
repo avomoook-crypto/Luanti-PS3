@@ -3,6 +3,7 @@
 // For conditions of distribution and use, see copyright notice in Irrlicht.h
 
 #include "CEGLManager.h"
+#include <cstdio>
 
 #ifdef _IRR_COMPILE_WITH_EGL_MANAGER_
 
@@ -565,7 +566,7 @@ void *CEGLManager::getProcAddress(const std::string &procName)
 	++lookupCount;
 	if ((lookupCount & 15U) == 1U) {
 		char marker[96];
-		snprintf(marker, sizeof(marker), "PGL lookup %u: %.48s", lookupCount, procName.c_str());
+		std::snprintf(marker, sizeof(marker), "PGL lookup %u: %.48s", lookupCount, procName.c_str());
 		EGL_PS3_BOOT_MARK(marker);
 	}
 #endif

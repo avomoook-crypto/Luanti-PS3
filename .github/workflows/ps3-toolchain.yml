@@ -121,59 +121,51 @@ jobs:
                   1
               )
 
-          # RSXGL queried video state in eglGetDisplay before eglInitialize
-          # had created GCM. Match the working Pong order: GCM first, then
-          # videoGetState/videoGetResolution, preserving automatic TV mode.
+          # Capture the actual display mode once in main(), before SDL/Irrlicht
+          # creates a video device. RSXGL must only consume this cached state:
+          # videoGetState from EGL startup locks the PS3 on this port.
+          helper_decl = "extern int ps3_get_cached_video_info(videoState *state, videoResolution *resolution);"
+          marker = "extern void ps3_boot_mark_c(const char *message);"
+          if source.count(marker) != 1:
+              raise SystemExit("Could not find RSXGL boot marker declaration")
+          source = source.replace(marker, marker + "\\n" + helper_decl, 1)
+
           display_start = source.index("  // Get the video state:", source.index("eglGetDisplay"))
           display_end_marker = "  RSXEGL_NOERROR(&rsxegl_display);"
           display_end = source.index(display_end_marker, display_start) + len(display_end_marker)
+          new_display = """  // Use the display mode cached before SDL/Irrlicht startup.
+            ps3_boot_mark_c("G1 before cached video info");
+            if(ps3_get_cached_video_info(&rsxegl_display.state, &rsxegl_display.resolution) != 0) {
+              RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_DISPLAY);
+            }
+            ps3_boot_mark_c("G2 cached video info ready");
+            RSXEGL_NOERROR(&rsxegl_display);
+          """
           if display_start < 0 or display_end < len(display_end_marker):
-              raise SystemExit("Could not locate original video query in eglGetDisplay")
-          source = source[:display_start] + "  // Video state is queried after GCM/RSX initialization.\n" + display_end_marker + source[display_end:]
+              raise SystemExit("Could not locate RSXGL eglGetDisplay video query")
+          source = source[:display_start] + new_display + source[display_end:]
+
           gcm_call = "    int r = gcmInitBodyEx(&_rsx_gcm_context,rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);"
           if source.count(gcm_call) != 1:
               raise SystemExit("Could not find RSXGL GCM initialization call")
           source = source.replace(gcm_call,
-              '    ps3_boot_mark_c("G5 before gcmInitBodyEx");\n' + gcm_call + '\n' +
+              '    ps3_boot_mark_c("G5 before gcmInitBodyEx");\\n' + gcm_call + '\\n' +
               '    ps3_boot_mark_c("G6 after gcmInitBodyEx");', 1)
 
-          gcm_ready = "    rsx_gcm_context = _rsx_gcm_context;"
-          if source.count(gcm_ready) != 1:
-              raise SystemExit("Could not find RSXGL GCM-ready point")
-          video_after_gcm = """    rsx_gcm_context = _rsx_gcm_context;
-
-              // Match the proven PSL1GHT sequence: GCM first, video query second.
-              ps3_boot_mark_c("G1 before videoGetState (after GCM init)");
-              if(videoGetState(0, 0, &rsxegl_display.state) != 0) {
-                RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_FALSE);
-              }
-              ps3_boot_mark_c("G2 after videoGetState");
-              if(rsxegl_display.state.state != 0) {
-                RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_FALSE);
-              }
-              ps3_boot_mark_c("G3 before videoGetResolution");
-              if(videoGetResolution(rsxegl_display.state.displayMode.resolution, &rsxegl_display.resolution) != 0) {
-                RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_FALSE);
-              }
-              ps3_boot_mark_c("G4 after videoGetResolution");
-          """
-          source = source.replace(gcm_ready, video_after_gcm, 1)
+          post_configure = """  if(videoGetState(0, 0, &(dpy -> state))) {
+    RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_SURFACE);
+  }"""
+          if source.count(post_configure) != 1:
+              raise SystemExit("Could not locate RSXGL post-configure video query")
+          source = source.replace(post_configure,
+              '  ps3_boot_mark_c("G9 videoConfigure complete; retained cached display mode");', 1)
 
           screen_call = "    rsx_screen = nvfx_screen_create(0);"
           if source.count(screen_call) != 1:
               raise SystemExit("Could not find RSXGL screen creation call")
           source = source.replace(screen_call,
-              '    ps3_boot_mark_c("G7 before nvfx_screen_create");\n' + screen_call + '\n' +
+              '    ps3_boot_mark_c("G7 before nvfx_screen_create");\\n' + screen_call + '\\n' +
               '    ps3_boot_mark_c("G8 after nvfx_screen_create");', 1)
-
-          # Instrument the post-videoConfigure state read too.
-          post_configure = "  if(videoGetState(0, 0, &(dpy -> state))) {"
-          if source.count(post_configure) != 1:
-              raise SystemExit("Could not locate post-videoConfigure state read")
-          source = source.replace(post_configure,
-              '  ps3_boot_mark_c("G9 before post-configure videoGetState");\n'
-              '  if(videoGetState(0, 0, &(dpy -> state))) {\n'
-              '    ps3_boot_mark_c("G10 post-configure videoGetState failed");', 1)
 
           close = "  RSXEGL_NOERROR(surface);"
           if source.count(close) != 1:
@@ -184,12 +176,16 @@ jobs:
               1
           )
 
-          if source.index("int r = gcmInitBodyEx") > source.index("G1 before videoGetState"):
-              raise SystemExit("RSXGL video query was not moved after GCM initialization")
+          if "videoGetState(" in source or "videoGetResolution(" in source:
+              raise SystemExit("RSXGL still makes direct video-mode queries instead of using the early cache")
+          if "ps3_get_cached_video_info" not in source:
+              raise SystemExit("RSXGL cached video-mode helper was not installed")
+          if source.index("int r = gcmInitBodyEx") > source.index("G5 before gcmInitBodyEx"):
+              raise SystemExit("GCM initialization marker order is invalid")
           if "VIDEO_RESOLUTION_720" in source and "resolution.width = 1280" in source:
               raise SystemExit("Unexpected hardcoded 720p fallback remains in RSXGL source")
           path.write_text(source)
-          print("Moved RSXGL video detection after GCM initialization")
+          print("RSXGL uses the early cached PS3 display mode; no EGL-time video queries")
           PY
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           export PSL1GHT="${PSL1GHT:-$PS3DEV}"

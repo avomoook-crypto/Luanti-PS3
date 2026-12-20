@@ -124,28 +124,12 @@ jobs:
           # RSXGL queried video state in eglGetDisplay before eglInitialize
           # had created GCM. Match the working Pong order: GCM first, then
           # videoGetState/videoGetResolution, preserving automatic TV mode.
-          old_display = """  // Get the video state:
-            if(videoGetState(0, 0, &rsxegl_display.state) != 0) {
-              RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_DISPLAY);
-            }
-
-            if(rsxegl_display.state.state != 0) {
-              RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_DISPLAY);
-            }
-
-            if(videoGetResolution(rsxegl_display.state.displayMode.resolution, &rsxegl_display.resolution) != 0) {
-              RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_DISPLAY);
-            }
-
-            RSXEGL_NOERROR(&rsxegl_display);
-          """
-          new_display = """  // Video state is queried after GCM/RSX initialization.
-            RSXEGL_NOERROR(&rsxegl_display);
-          """
-          if source.count(old_display) != 1:
-              raise SystemExit("Could not find original pre-RSX video query")
-          source = source.replace(old_display, new_display, 1)
-
+          display_start = source.index("  // Get the video state:", source.index("eglGetDisplay"))
+          display_end_marker = "  RSXEGL_NOERROR(&rsxegl_display);"
+          display_end = source.index(display_end_marker, display_start) + len(display_end_marker)
+          if display_start < 0 or display_end < len(display_end_marker):
+              raise SystemExit("Could not locate original video query in eglGetDisplay")
+          source = source[:display_start] + "  // Video state is queried after GCM/RSX initialization.\\n" + display_end_marker + source[display_end:]
           gcm_call = "    int r = gcmInitBodyEx(&_rsx_gcm_context,rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);"
           if source.count(gcm_call) != 1:
               raise SystemExit("Could not find RSXGL GCM initialization call")
@@ -200,7 +184,7 @@ jobs:
               1
           )
 
-          if source.index("gcmInitBodyEx") > source.index("G1 before videoGetState"):
+          if source.index("int r = gcmInitBodyEx") > source.index("G1 before videoGetState"):
               raise SystemExit("RSXGL video query was not moved after GCM initialization")
           if "VIDEO_RESOLUTION_720" in source and "resolution.width = 1280" in source:
               raise SystemExit("Unexpected hardcoded 720p fallback remains in RSXGL source")

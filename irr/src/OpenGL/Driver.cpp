@@ -29,6 +29,13 @@
 
 #include "mt_opengl.h"
 
+#ifdef _IRR_PS3_PLATFORM_
+extern void ps3_boot_mark(const char *message);
+#define IRR_PS3_DRIVER_MARK(message) ps3_boot_mark(message)
+#else
+#define IRR_PS3_DRIVER_MARK(message) ((void)0)
+#endif
+
 namespace video
 {
 
@@ -165,35 +172,35 @@ COpenGL3DriverBase::COpenGL3DriverBase(const SIrrlichtCreationParameters &params
 
 	ContextManager->grab();
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4C before driver generateSurface");
+	IRR_PS3_DRIVER_MARK("D4C before driver generateSurface");
 #endif
 	ContextManager->generateSurface();
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4D after driver generateSurface");
-	ps3_boot_mark("D4E before driver generateContext");
+	IRR_PS3_DRIVER_MARK("D4D after driver generateSurface");
+	IRR_PS3_DRIVER_MARK("D4E before driver generateContext");
 #endif
 	ContextManager->generateContext();
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4F after driver generateContext");
+	IRR_PS3_DRIVER_MARK("D4F after driver generateContext");
 #endif
 	ExposedData = ContextManager->getContext();
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4G before driver activateContext");
+	IRR_PS3_DRIVER_MARK("D4G before driver activateContext");
 #endif
 	ContextManager->activateContext(ExposedData, false);
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4H after driver activateContext");
-	ps3_boot_mark("D4I before GL.LoadAllProcedures");
+	IRR_PS3_DRIVER_MARK("D4H after driver activateContext");
+	IRR_PS3_DRIVER_MARK("D4I before GL.LoadAllProcedures");
 #endif
 	GL.LoadAllProcedures(ContextManager);
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4J after GL.LoadAllProcedures");
-	ps3_boot_mark("D4K before TEST_GL_ERROR");
+	IRR_PS3_DRIVER_MARK("D4J after GL.LoadAllProcedures");
+	IRR_PS3_DRIVER_MARK("D4K before TEST_GL_ERROR");
 #endif
 
 	TEST_GL_ERROR(this);
 #ifdef _IRR_PS3_PLATFORM_
-	ps3_boot_mark("D4L after TEST_GL_ERROR");
+	IRR_PS3_DRIVER_MARK("D4L after TEST_GL_ERROR");
 #endif
 }
 

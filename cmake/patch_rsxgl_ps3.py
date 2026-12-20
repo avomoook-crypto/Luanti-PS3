@@ -132,7 +132,7 @@ int rsxglPreparePS3Video(void)
     }
     ps3_boot_mark_c("V1 after videoGetState");
 
-    if(rsxegl_display.state.state != VIDEO_STATE_ENABLED) {
+    if(rsxegl_display.state.state != 0) {
       ps3_boot_mark_c("V2 video state is not ready");
       return -4;
     }

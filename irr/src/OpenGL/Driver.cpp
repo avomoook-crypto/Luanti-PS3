@@ -1832,7 +1832,12 @@ void COpenGL3DriverBase::clearBuffers(u16 flag, SColor color, f32 depth, u8 sten
 
 	if (flag & ECBF_DEPTH) {
 		CacheHandler->setDepthMask(true);
+#ifdef _IRR_PS3_PLATFORM_
+		// Use the desktop OpenGL entry point on the PS3 RSXGL context.
+		GL.ClearDepth(depth);
+#else
 		GL.ClearDepthf(depth);
+#endif
 		mask |= GL_DEPTH_BUFFER_BIT;
 	}
 

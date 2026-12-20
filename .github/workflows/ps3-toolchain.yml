@@ -539,6 +539,20 @@ jobs:
           mkdir -p "$pkgroot/USRDIR"
           test -x "$stage/luanti"
           cp -a "$stage/." "$pkgroot/USRDIR/"
+          # Keep a symbol-rich copy for import-stub diagnostics. The final
+          # package ELF is stripped separately below.
+          cp "$stage/luanti" "$RUNNER_TEMP/luanti-unstripped.elf"
+          echo "=== Luanti imported PS3 system symbols (unstripped linked ELF) ==="
+          powerpc64-ps3-elf-nm -an "$RUNNER_TEMP/luanti-unstripped.elf" | \
+            grep -iE 'videoGet|videoConfigure|videoGetResolutionAvailability|sysUtil|cellPad' || true
+          echo "=== videoGetState stub disassembly ==="
+          powerpc64-ps3-elf-objdump -d "$RUNNER_TEMP/luanti-unstripped.elf" | \
+            grep -A12 -B2 -E '<(videoGetState|_videoGetState)>:' || true
+          echo "=== videoGetResolution stub disassembly ==="
+          powerpc64-ps3-elf-objdump -d "$RUNNER_TEMP/luanti-unstripped.elf" | \
+            grep -A12 -B2 -E '<(videoGetResolution|_videoGetResolution)>:' || true
+          echo "=== Unstripped Luanti ELF section table ==="
+          powerpc64-ps3-elf-readelf -SW "$RUNNER_TEMP/luanti-unstripped.elf"
           powerpc64-ps3-elf-strip "$stage/luanti" -o "$RUNNER_TEMP/luanti-stripped.elf"
           # PSL1GHT requires the ELF's PS3 import stubs to be SPRX-linked before
           # make_self_npdrm. Validate the required sections before modifying it.

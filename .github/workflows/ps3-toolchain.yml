@@ -153,8 +153,8 @@ jobs:
               '    ps3_boot_mark_c("G6 after gcmInitBodyEx");', 1)
 
           post_configure = """  if(videoGetState(0, 0, &(dpy -> state))) {
-    RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_SURFACE);
-  }"""
+              RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_SURFACE);
+            }"""
           if source.count(post_configure) != 1:
               raise SystemExit("Could not locate RSXGL post-configure video query")
           source = source.replace(post_configure,

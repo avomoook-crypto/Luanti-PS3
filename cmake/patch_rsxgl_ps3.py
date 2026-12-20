@@ -66,8 +66,9 @@ def replace_once(old, new, label):
         raise SystemExit("%s: expected one match, got %d" % (label, count))
     source = source.replace(old, new, 1)
 
-# Match the known-working PSL1GHT startup path: rsxInit() performs both
-# gcmInitBodyEx() and rsxHeapInit() before videoGetState() is queried.
+# Use a conservative PS3 allocation profile: 32 MiB of 1 MiB-aligned
+# shared IO memory and a 1 MiB command buffer. Keep the sizes explicit so
+# RSXGL does not silently fall back to its much smaller 4 MiB default.
 replace_once(
     "static int rsxegl_initialized = 0;",
     """static int rsxegl_initialized = 0;
@@ -106,6 +107,8 @@ int rsxglPreparePS3Video(void)
   int ret;
 
   if(!rsxegl_gcm_initialized) {
+    rsxgl_init_parameters.gcm_buffer_size = 32u * 1024u * 1024u;
+    rsxgl_init_parameters.command_buffer_length = 0x40000u;
     rsx_shared_memory = memalign(1024*1024,rsxgl_init_parameters.gcm_buffer_size);
     if(rsx_shared_memory == 0) {
       ps3_boot_mark_c("G4 RSX shared-memory allocation failed");

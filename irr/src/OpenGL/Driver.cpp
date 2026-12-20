@@ -288,7 +288,14 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 	for (s32 i = 0; i < ETS_COUNT; ++i)
 		setTransform(static_cast<E_TRANSFORMATION_STATE>(i), core::IdentityMatrix);
 
+#ifdef _IRR_PS3_PLATFORM_
+	// The PS3 backend creates a desktop OpenGL 3.1 core context. glClearDepthf
+	// is an OpenGL ES / optional desktop compatibility entry point, not part
+	// of the required desktop 3.1 API. Use the core desktop function instead.
+	GL.ClearDepth(1.0);
+#else
 	GL.ClearDepthf(1.0f);
+#endif
 
 	GL.FrontFace(GL_CW);
 

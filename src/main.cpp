@@ -183,8 +183,7 @@ int main(int argc, char *argv[])
 {
 	int retval;
 #if defined(__PS3__)
-	// Match the working Pong startup order: RSX/GCM and its heap must be
-	// initialized before querying the active GameOS video mode.
+	// Initialize RSX/GCM and its heap before querying the active GameOS video mode.
 	ps3_boot_log_start();
 	ps3_boot_mark("V0 before RSXGL PS3 bootstrap");
 	const int ps3_video_prepare_rc = rsxglPreparePS3Video();

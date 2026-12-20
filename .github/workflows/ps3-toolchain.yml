@@ -435,9 +435,9 @@ jobs:
           if not scripts:
               raise SystemExit("No installed lv2.ld linker script found under PS3DEV")
           pattern = re.compile(
-              r"(?ms)^(?P<indent>[ \\t]*\\.lib\\.stub[ \\t]*:[ \\t]*\\{)"
+              r"(?ms)^(?P<indent>[ \t]*\.lib\.stub[ \t]*:[ \t]*\{)"
               r"(?P<body>.*?)"
-              r"(?P<close>\\})"
+              r"(?P<close>\})"
           )
           checked = 0
           patched = 0

@@ -171,7 +171,7 @@ jobs:
               raise SystemExit("Could not locate successful EGL surface return")
           source = source.replace(
               close,
-              '  ps3_boot_mark_c("G11 EGL surface setup complete");\\n' + close,
+              '  ps3_boot_mark_c("G11 EGL surface setup complete");\n' + close,
               1
           )
 

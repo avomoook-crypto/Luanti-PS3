@@ -68,12 +68,12 @@ if(DEFINED ENV{PSL1GHT_LIBDIR} AND NOT "$ENV{PSL1GHT_LIBDIR}" STREQUAL "")
 else()
   set(PSL1GHT_LIBDIR "${PSL1GHT_ROOT}/ppu/lib")
 endif()
-# Diagnostic A/B against the working PS3 Pong application: its stock PSL1GHT
-# application link does not pass --gc-sections. Keep function/data sections,
-# but temporarily retain every import stub from each library that is pulled.
-# Restore --gc-sections only after the per-library import-table check is clean.
+# Keep PSL1GHT's normal section garbage collection. Its exports.S creates
+# per-function import stubs specifically so unused wrappers (including
+# wrappers with optional unresolved Ex variants) are discarded. The import
+# checker validates the retained FNID/stub ranges without disabling GC.
 set(CMAKE_EXE_LINKER_FLAGS_INIT
-  "-L${PSL1GHT_LIBDIR} -L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib")
+  "-L${PSL1GHT_LIBDIR} -L${PSL1GHT_ROOT}/ppu/lib -L${PS3DEV_ROOT}/ppu/lib -L${PS3DEV_ROOT}/portlibs/ppu/lib -Wl,--gc-sections")
 set(CMAKE_CXX_STANDARD_LIBRARIES_INIT
   "-lstdc++ -lpthread -lrsx -lgcm_sys -lsysutil -lio -lnet -lnetctl -lsysmodule -llv2 -lm")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT

@@ -5,6 +5,16 @@ import sys
 path = Path(sys.argv[1] if len(sys.argv) > 1 else "src/library/egl.c")
 source = path.read_text()
 
+# The C implementation calls back into Luanti's PS3 boot logger.
+video_header = "#include <sysutil/video.h>"
+if source.count(video_header) != 1:
+    raise SystemExit("Expected exactly one PSL1GHT video header include")
+source = source.replace(
+    video_header,
+    video_header + "\\nextern void ps3_boot_mark_c(const char *message);",
+    1
+)
+
 def replace_once(old, new, label):
     global source
     count = source.count(old)

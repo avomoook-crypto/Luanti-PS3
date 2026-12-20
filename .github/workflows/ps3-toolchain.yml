@@ -126,17 +126,14 @@ jobs:
           """
           source = source[:state_start] + replacement + source[state_end:]
 
-          old_surface_query = """  if(videoGetState(0, 0, &(dpy -> state))) {
-            RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_SURFACE);
-          }
-          """
-          if source.count(old_surface_query) != 1:
-              raise SystemExit("Could not uniquely locate RSXGL post-configure videoGetState call")
-          source = source.replace(
-              old_surface_query,
-              "  /* Keep the cached 720p dimensions; do not query GameOS video state again. */\n",
-              1
+          import re
+          source, count = re.subn(
+              r"(?m)^[ \t]*if\(videoGetState\(0, 0, &\(dpy -> state\)\)\)\s*\{\s*RSXEGL_ERROR\(EGL_BAD_ALLOC,EGL_NO_SURFACE\);\s*\}",
+              "  /* Keep the cached 720p dimensions; do not query GameOS video state again. */",
+              source
           )
+          if count != 1:
+              raise SystemExit("Could not uniquely remove RSXGL post-configure videoGetState call")
 
           if "videoGetState(" in source or "videoGetResolution(" in source:
               raise SystemExit("RSXGL still contains a live video-state query")

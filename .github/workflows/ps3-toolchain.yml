@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/ps3-toolchain.yml"
       - "cmake/toolchains/ps3dev.cmake"
+      - "cmake/validate_ps3_imports.py"
       - "cmake/patch_rsxgl_ps3.py"
       - "cmake/ps3_compat.h"
       - "cmake/ps3_std_threads.h"

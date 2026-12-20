@@ -424,6 +424,44 @@ jobs:
           else
             echo "WARNING: libsysutil.a was not found under $PS3DEV"
           fi
+          # The container SDK predates PSL1GHT's per-library .lib.stub.gc
+          # import records. Its installed lv2.ld can leave cellSysutil's
+          # record outside .lib.stub, where sprxlinker (and the GameOS loader)
+          # cannot process it. Merge these records into the normal import table.
+          python3 - "$PS3DEV" <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          scripts = sorted(root.rglob("lv2.ld"))
+          if not scripts:
+              raise SystemExit("No installed lv2.ld linker script found under PS3DEV")
+          pattern = re.compile(
+              r"(?ms)^(?P<indent>[ \\t]*\\.lib\\.stub[ \\t]*:[ \\t]*\\{)"
+              r"(?P<body>.*?)"
+              r"(?P<close>\\})"
+          )
+          checked = 0
+          patched = 0
+          for path in scripts:
+              source = path.read_text()
+              matches = list(pattern.finditer(source))
+              if not matches:
+                  continue
+              if len(matches) != 1:
+                  raise SystemExit("Expected one .lib.stub output section in " + str(path))
+              checked += 1
+              match = matches[0]
+              body = match.group("body")
+              if "*(.lib.stub.gc)" not in body:
+                  body = body.rstrip() + " *(.lib.stub.gc) "
+                  source = source[:match.start("body")] + body + source[match.end("body"):]
+                  path.write_text(source)
+                  patched += 1
+              print("PS3 import table linker script:", path,
+                    "merged" if "*(.lib.stub.gc)" in body else "already correct")
+          if checked == 0:
+              raise SystemExit("No PS3 lv2.ld .lib.stub output section found to validate")
+          print("Validated", checked, "lv2.ld script(s); patched", patched)
+          PY
           # Stamp the console log with the exact Actions run and source revision.
           printf '#define LUANTI_PS3_BUILD_ID "run=%s sha=%s"\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > "$GITHUB_WORKSPACE/src/ps3_build_id.h"
           cmake -S "$GITHUB_WORKSPACE" -B "$RUNNER_TEMP/luanti-ps3-configure" \
@@ -508,6 +546,10 @@ jobs:
           for section in .sys_proc_prx_param .lib.stub .rodata.sceFNID .opd; do
             printf '%s\n' "$elf_sections" | grep -F "$section" >/dev/null
           done
+          if printf '%s\n' "$elf_sections" | grep -F '.lib.stub.gc' >/dev/null; then
+            echo "Unmerged .lib.stub.gc import record remains in the ELF; refusing to create a broken SELF." >&2
+            exit 1
+          fi
           "$PS3DEV/bin/sprxlinker" "$RUNNER_TEMP/luanti-stripped.elf"
           "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
           rm -f "$pkgroot/USRDIR/luanti"

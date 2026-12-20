@@ -38,6 +38,10 @@
 #include "CSDLManager.h"
 #ifdef _IRR_PS3_PLATFORM_
 #include "CEGLManager.h"
+extern void ps3_boot_mark(const char *message);
+#define IRR_PS3_BOOT_MARK(message) ps3_boot_mark(message)
+#else
+#define IRR_PS3_BOOT_MARK(message) ((void)0)
 #endif
 
 #ifndef _IRR_USE_SDL3_
@@ -474,11 +478,16 @@ CIrrDeviceSDL::CIrrDeviceSDL(const SIrrlichtCreationParameters &param) :
 	CursorControl = new CCursorControl(this);
 
 	// create driver
+	IRR_PS3_BOOT_MARK("D0 before CIrrDeviceSDL::createDriver");
 	createDriver();
+	IRR_PS3_BOOT_MARK(VideoDriver ? "D5 CIrrDeviceSDL driver created" : "D5 CIrrDeviceSDL driver is NULL");
 
 	if (VideoDriver) {
+		IRR_PS3_BOOT_MARK("D6 before createGUIAndScene");
 		createGUIAndScene();
+		IRR_PS3_BOOT_MARK("D7 after createGUIAndScene");
 		VideoDriver->OnResize(core::dimension2d<u32>(Width, Height));
+		IRR_PS3_BOOT_MARK("D8 after initial OnResize");
 	}
 }
 
@@ -760,12 +769,14 @@ bool CIrrDeviceSDL::createWindowWithContext()
 //! create the driver
 void CIrrDeviceSDL::createDriver()
 {
+	IRR_PS3_BOOT_MARK("D1 createDriver entered");
 	if (CreationParams.DriverType == video::EDT_NULL) {
 		VideoDriver = video::createNullDriver(FileSystem, CreationParams.WindowSize);
 		return;
 	}
 
 #ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_BOOT_MARK("D2 before CEGLManager initialization");
 	ContextManager = new video::CEGLManager();
 	auto *ps3ContextManager = static_cast<video::CEGLManager *>(ContextManager);
 	if (!ContextManager->initialize(CreationParams, {}) ||
@@ -777,8 +788,10 @@ void CIrrDeviceSDL::createDriver()
 		ContextManager->drop();
 		ContextManager = nullptr;
 		Close = true;
+		IRR_PS3_BOOT_MARK("D3 EGL context setup failed");
 		return;
 	}
+	IRR_PS3_BOOT_MARK("D3 EGL context current; entering video-driver factory");
 #else
 	ContextManager = new video::CSDLManager(this);
 	ContextManager->initialize(CreationParams, {});
@@ -789,7 +802,9 @@ void CIrrDeviceSDL::createDriver()
 		VideoDriver = video::createOpenGLDriver(CreationParams, FileSystem, ContextManager);
 		break;
 	case video::EDT_OPENGL3:
+		IRR_PS3_BOOT_MARK("D4 before createOpenGL3Driver");
 		VideoDriver = video::createOpenGL3Driver(CreationParams, FileSystem, ContextManager);
+		IRR_PS3_BOOT_MARK("D4A after createOpenGL3Driver");
 		break;
 	case video::EDT_OGLES2:
 		VideoDriver = video::createOGLES2Driver(CreationParams, FileSystem, ContextManager);
@@ -801,6 +816,7 @@ void CIrrDeviceSDL::createDriver()
 	}
 	if (!VideoDriver)
 		os::Printer::log("Could not create video driver", ELL_ERROR);
+	IRR_PS3_BOOT_MARK(VideoDriver ? "D4B video-driver factory returned a driver" : "D4B video-driver factory returned NULL");
 }
 
 static int wrap_PollEvent(SDL_Event *ev)

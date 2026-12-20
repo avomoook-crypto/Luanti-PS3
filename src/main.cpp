@@ -4,6 +4,7 @@
 
 #include <map>
 #if defined(__PS3__)
+	#include <cstdio>
 	#include <fcntl.h>
 	#include <sysutil/video.h>
 	#include <unistd.h>

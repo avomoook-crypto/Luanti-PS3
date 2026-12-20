@@ -27,16 +27,37 @@ compat_block = """#if __has_include(<sysutil/video_out.h>)
 #else
 #include <sysutil/video.h>
 #endif"""
-if source.count(compat_block) != 1:
-    raise SystemExit("Expected exactly one RSXGL video API compatibility block")
-source = source.replace(compat_block, video_header, 1)
+compat_count = source.count(compat_block)
+header_count = source.count(video_header)
+if compat_count == 1 and header_count == 0:
+    # Normal path: this script owns the conversion from RSXGL's optional
+    # PS3Aqua/PSL1GHT block to the PSL1GHT import.
+    source = source.replace(compat_block, video_header, 1)
+elif compat_count == 0 and header_count == 1:
+    # The workflow may have already selected the PSL1GHT header before
+    # invoking this script. Treat that as the same normalized state.
+    pass
+else:
+    raise SystemExit(
+        "Expected one unmodified RSXGL video compatibility block or one "
+        "already-selected PSL1GHT video header (blocks=%d, headers=%d)"
+        % (compat_count, header_count)
+    )
+
 if source.count(video_header) != 1:
     raise SystemExit("Expected exactly one PSL1GHT video header include")
-source = source.replace(
-    video_header,
-    video_header + "\nextern void ps3_boot_mark_c(const char *message);",
-    1
-)
+if any(name in source for name in (
+        "videoOutGetState", "videoOutGetResolution", "videoOutConfigure")):
+    raise SystemExit("PS3Aqua video API aliases remain in RSXGL EGL source")
+
+logger_decl = 'extern void ps3_boot_mark_c(const char *message);'
+logger_count = source.count(logger_decl)
+if logger_count == 0:
+    source = source.replace(
+        video_header, video_header + "\\n" + logger_decl, 1
+    )
+elif logger_count != 1:
+    raise SystemExit("Expected at most one PS3 boot logger declaration")
 
 def replace_once(old, new, label):
     global source

@@ -128,7 +128,7 @@ jobs:
           marker = "extern void ps3_boot_mark_c(const char *message);"
           if source.count(marker) != 1:
               raise SystemExit("Could not find RSXGL boot marker declaration")
-          source = source.replace(marker, marker + "\\n" + helper_decl, 1)
+          source = source.replace(marker, marker + "\n" + helper_decl, 1)
 
           display_start = source.index("  // Get the video state:", source.index("eglGetDisplay"))
           display_end_marker = "  RSXEGL_NOERROR(&rsxegl_display);"
@@ -149,7 +149,7 @@ jobs:
           if source.count(gcm_call) != 1:
               raise SystemExit("Could not find RSXGL GCM initialization call")
           source = source.replace(gcm_call,
-              '    ps3_boot_mark_c("G5 before gcmInitBodyEx");\\n' + gcm_call + '\\n' +
+              '    ps3_boot_mark_c("G5 before gcmInitBodyEx");\n' + gcm_call + '\n' +
               '    ps3_boot_mark_c("G6 after gcmInitBodyEx");', 1)
 
           post_configure = """  if(videoGetState(0, 0, &(dpy -> state))) {
@@ -164,7 +164,7 @@ jobs:
           if source.count(screen_call) != 1:
               raise SystemExit("Could not find RSXGL screen creation call")
           source = source.replace(screen_call,
-              '    ps3_boot_mark_c("G7 before nvfx_screen_create");\\n' + screen_call + '\\n' +
+              '    ps3_boot_mark_c("G7 before nvfx_screen_create");\n' + screen_call + '\n' +
               '    ps3_boot_mark_c("G8 after nvfx_screen_create");', 1)
 
           close = "  RSXEGL_NOERROR(surface);"

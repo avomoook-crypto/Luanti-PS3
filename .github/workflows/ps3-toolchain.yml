@@ -437,8 +437,8 @@ jobs:
 
           def set_output_section(source, section, rule_lines, path):
               pattern = re.compile(
-                  r"(?ms)^(?P<indent>[ \\t]*)" + re.escape(section) +
-                  r"[ \\t]*:[ \\t]*\\{(?P<body>.*?)\\}"
+                  r"(?ms)^(?P<indent>[ \t]*)" + re.escape(section) +
+                  r"[ \t]*:[ \t]*\{(?P<body>.*?)\}"
               )
               matches = list(pattern.finditer(source))
               if len(matches) != 1:
@@ -448,9 +448,8 @@ jobs:
                   )
               match = matches[0]
               indent = match.group("indent")
-              body = "\\n" + "\\n".join(indent + "  " + line for line in rule_lines) + "\\n" + indent
-              updated = source[:match.start("body")] + body + source[match.end("body"):]
-              return updated
+              body = "\n" + "\n".join(indent + "  " + line for line in rule_lines) + "\n" + indent
+              return source[:match.start("body")] + body + source[match.end("body"):]
 
           required = {
               ".rodata.sceFNID": [
@@ -482,10 +481,13 @@ jobs:
                   patched += 1
               for section, rules in required.items():
                   pattern = re.compile(
-                      r"(?ms)^[ \\t]*" + re.escape(section) +
-                      r"[ \\t]*:[ \\t]*\\{(?P<body>.*?)\\}"
+                      r"(?ms)^[ \t]*" + re.escape(section) +
+                      r"[ \t]*:[ \t]*\{(?P<body>.*?)\}"
                   )
-                  body = pattern.search(source).group("body")
+                  match = pattern.search(source)
+                  if match is None:
+                      raise SystemExit("Missing " + section + " section after patch in " + str(path))
+                  body = match.group("body")
                   for rule in rules:
                       if rule not in body:
                           raise SystemExit("Failed to validate " + section + " rule in " + str(path))

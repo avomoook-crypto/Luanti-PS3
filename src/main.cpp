@@ -4,11 +4,7 @@
 
 #include <map>
 #if defined(__PS3__)
-	#include <cstdio>
 	#include <fcntl.h>
-	#include <pthread.h>
-	#include <sys/systime.h>
-	#include <sysutil/video.h>
 	#include <unistd.h>
 #endif
 #include "irrlichttypes_bloated.h"
@@ -162,19 +158,6 @@ extern "C" void ps3_boot_mark_c(const char *message)
 	ps3_boot_mark(message);
 }
 
-// Independent heartbeat: this keeps recording while the main thread is blocked.
-// Stop after 60 seconds so a successful launch does not grow boot.log forever.
-static void *ps3_boot_watchdog(void *)
-{
-	for (unsigned int tick = 1; tick <= 60; ++tick) {
-		sysUsleep(1000000);
-		char message[48];
-		std::snprintf(message, sizeof(message), "W alive %u", tick);
-		ps3_boot_mark(message);
-	}
-	ps3_boot_mark("W watchdog stopped after 60 ticks");
-	return nullptr;
-}
 #endif
 
 int main(int argc, char *argv[])
@@ -183,42 +166,6 @@ int main(int argc, char *argv[])
 #if defined(__PS3__)
 	ps3_boot_mark("01 main entered");
 
-	pthread_t watchdog_thread{};
-	const int watchdog_rc = pthread_create(&watchdog_thread, nullptr,
-		ps3_boot_watchdog, nullptr);
-	char watchdog_message[64];
-	std::snprintf(watchdog_message, sizeof(watchdog_message),
-		"W pthread_create rc=%d", watchdog_rc);
-	ps3_boot_mark(watchdog_message);
-	if (watchdog_rc == 0) {
-		const int detach_rc = pthread_detach(watchdog_thread);
-		std::snprintf(watchdog_message, sizeof(watchdog_message),
-			"W pthread_detach rc=%d", detach_rc);
-		ps3_boot_mark(watchdog_message);
-	}
-
-	// Query the real console mode before any SDL/EGL/RSX initialization.
-	ps3_boot_mark("G0 before videoGetState");
-	videoState video_state{};
-	const s32 video_state_rc = videoGetState(0, 0, &video_state);
-	std::snprintf(watchdog_message, sizeof(watchdog_message),
-		"G0 videoGetState ret=%d state=%u resolution=%u",
-		(int)video_state_rc, (unsigned int)video_state.state,
-		(unsigned int)video_state.displayMode.resolution);
-	ps3_boot_mark(watchdog_message);
-	if (video_state_rc == 0) {
-		videoResolution video_resolution{};
-		const s32 video_resolution_rc = videoGetResolution(
-			video_state.displayMode.resolution, &video_resolution);
-		std::snprintf(watchdog_message, sizeof(watchdog_message),
-			"G0 videoGetResolution ret=%d width=%u height=%u",
-			(int)video_resolution_rc, (unsigned int)video_resolution.width,
-			(unsigned int)video_resolution.height);
-		ps3_boot_mark(watchdog_message);
-	} else {
-		ps3_boot_mark("G0 videoGetResolution skipped because videoGetState failed");
-	}
-	ps3_boot_mark("G0 video probes complete");
 #endif
 	debug_set_exception_handler();
 

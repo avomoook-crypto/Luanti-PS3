@@ -565,6 +565,13 @@ jobs:
             exit 1
           fi
           "$PS3DEV/bin/sprxlinker" "$RUNNER_TEMP/luanti-stripped.elf"
+          echo "=== Final SPRX-linked Luanti ELF sections ==="
+          powerpc64-ps3-elf-readelf -SW "$RUNNER_TEMP/luanti-stripped.elf"
+          echo "=== Final .lib.stub bytes ==="
+          powerpc64-ps3-elf-objdump -s -j .lib.stub "$RUNNER_TEMP/luanti-stripped.elf"
+          echo "=== Final ELF remaining named video/sysutil/pad symbols (if retained) ==="
+          powerpc64-ps3-elf-nm -an "$RUNNER_TEMP/luanti-stripped.elf" | \
+            grep -iE 'videoGet|videoConfigure|videoGetResolutionAvailability|sysUtil|cellPad' || true
           "$PS3DEV/bin/make_self_npdrm" "$RUNNER_TEMP/luanti-stripped.elf" "$pkgroot/USRDIR/EBOOT.BIN" "$CONTENTID"
           rm -f "$pkgroot/USRDIR/luanti"
           # Set the PS3 XMB application version independently of the SDK defaults.

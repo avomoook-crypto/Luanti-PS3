@@ -140,13 +140,45 @@ int rsxglPreparePS3Video(void)
       return -4;
     }
 
-    ps3_boot_mark_c("V3 before videoGetResolution");
-    if(videoGetResolution(rsxegl_display.state.displayMode.resolution,
-          &rsxegl_display.resolution) != 0) {
-      ps3_boot_mark_c("V4 videoGetResolution returned an error");
-      return -5;
+    ps3_boot_mark_c("V3 before local video resolution mapping");
+    switch(rsxegl_display.state.displayMode.resolution) {
+      case VIDEO_RESOLUTION_1080:
+        rsxegl_display.resolution.width = 1920;
+        rsxegl_display.resolution.height = 1080;
+        break;
+      case VIDEO_RESOLUTION_720:
+        rsxegl_display.resolution.width = 1280;
+        rsxegl_display.resolution.height = 720;
+        break;
+      case VIDEO_RESOLUTION_480:
+        rsxegl_display.resolution.width = 720;
+        rsxegl_display.resolution.height = 480;
+        break;
+      case VIDEO_RESOLUTION_576:
+        rsxegl_display.resolution.width = 720;
+        rsxegl_display.resolution.height = 576;
+        break;
+      case VIDEO_RESOLUTION_1600x1080:
+        rsxegl_display.resolution.width = 1600;
+        rsxegl_display.resolution.height = 1080;
+        break;
+      case VIDEO_RESOLUTION_1440x1080:
+        rsxegl_display.resolution.width = 1440;
+        rsxegl_display.resolution.height = 1080;
+        break;
+      case VIDEO_RESOLUTION_1280x1080:
+        rsxegl_display.resolution.width = 1280;
+        rsxegl_display.resolution.height = 1080;
+        break;
+      case VIDEO_RESOLUTION_960x1080:
+        rsxegl_display.resolution.width = 960;
+        rsxegl_display.resolution.height = 1080;
+        break;
+      default:
+        ps3_boot_mark_c("V4 unsupported PS3 video resolution ID");
+        return -5;
     }
-    ps3_boot_mark_c("V4 after videoGetResolution");
+    ps3_boot_mark_c("V4 after local video resolution mapping");
     rsxegl_video_ready = 1;
   }
 
@@ -198,4 +230,4 @@ if "rsxInit(&rsx_gcm_context" not in source:
 if "videoGetState(0,0,&rsxegl_display.state)" not in source:
     raise SystemExit("PSL1GHT video state query is missing")
 path.write_text(source)
-print("RSXGL patched: complete rsxInit() precedes videoGetState(), and EGL reuses that context")
+print("RSXGL patched: rsxInit() precedes videoGetState(); display resolution is mapped locally without videoGetResolution()")

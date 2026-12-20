@@ -47,7 +47,7 @@ else:
 if source.count(video_header) != 1:
     raise SystemExit("Expected exactly one PSL1GHT video header include")
 if "#include <stdio.h>" not in source:
-    source = source.replace(video_header, video_header + "\\n#include <stdio.h>", 1)
+    source = source.replace(video_header, video_header + "\n#include <stdio.h>", 1)
 if any(name in source for name in (
         "videoOutGetState", "videoOutGetResolution", "videoOutConfigure")):
     raise SystemExit("PS3Aqua video API aliases remain in RSXGL EGL source")

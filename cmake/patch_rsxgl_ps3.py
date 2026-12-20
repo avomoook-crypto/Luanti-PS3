@@ -128,12 +128,18 @@ int rsxglPreparePS3Video(void)
   }
 
   if(!rsxegl_video_ready) {
+    char video_state_log[128];
     ps3_boot_mark_c("V0 before videoGetState (after rsxInit)");
-    if(videoGetState(0,0,&rsxegl_display.state) != 0) {
-      ps3_boot_mark_c("V1 videoGetState returned an error");
+    ret = videoGetState(0,0,&rsxegl_display.state);
+    snprintf(video_state_log, sizeof(video_state_log),
+        "V1 videoGetState ret=%d state=%u resolution_id=%u",
+        ret, (unsigned)rsxegl_display.state.state,
+        (unsigned)rsxegl_display.state.displayMode.resolution);
+    ps3_boot_mark_c(video_state_log);
+    if(ret != 0) {
+      ps3_boot_mark_c("V1A videoGetState returned an error");
       return -3;
     }
-    ps3_boot_mark_c("V1 after videoGetState");
 
     if(rsxegl_display.state.state != 0) {
       ps3_boot_mark_c("V2 video state is not ready");

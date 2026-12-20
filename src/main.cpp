@@ -5,6 +5,7 @@
 #include <map>
 #if defined(__PS3__)
 	#include <fcntl.h>
+	#include <sysutil/video.h>
 	#include <unistd.h>
 #endif
 #include "irrlichttypes_bloated.h"
@@ -152,12 +153,26 @@ void ps3_boot_mark(const char *message)
 #endif
 
 #if defined(__PS3__)
-// C-linkage entry point used by the C-based RSXGL library for freeze diagnostics.
+// Cached before SDL/Irrlicht creates a video device. RSXGL must not call
+// videoGetState from inside EGL initialization on this target.
+static videoState g_ps3_video_state{};
+static videoResolution g_ps3_video_resolution{};
+static bool g_ps3_video_info_valid = false;
+
+extern "C" int ps3_get_cached_video_info(videoState *state, videoResolution *resolution)
+{
+	if (!g_ps3_video_info_valid || !state || !resolution)
+		return -1;
+	*state = g_ps3_video_state;
+	*resolution = g_ps3_video_resolution;
+	return 0;
+}
+
+// C-linkage entry point used by the C-based RSXGL library for boot logging.
 extern "C" void ps3_boot_mark_c(const char *message)
 {
 	ps3_boot_mark(message);
 }
-
 #endif
 
 int main(int argc, char *argv[])
@@ -175,6 +190,24 @@ int main(int argc, char *argv[])
 	porting::osSpecificInit();
 #if defined(__PS3__)
 	ps3_boot_mark("02 osSpecificInit complete");
+	ps3_boot_mark("V0 before early videoGetState");
+	const int ps3_video_state_rc = videoGetState(0, 0, &g_ps3_video_state);
+	char ps3_video_log[96];
+	std::snprintf(ps3_video_log, sizeof(ps3_video_log), "V1 videoGetState ret=%d state=%u resolution=%u",
+		ps3_video_state_rc, (unsigned int)g_ps3_video_state.state,
+		(unsigned int)g_ps3_video_state.displayMode.resolution);
+	ps3_boot_mark(ps3_video_log);
+	if (ps3_video_state_rc == 0 && g_ps3_video_state.state == 0) {
+		ps3_boot_mark("V2 before early videoGetResolution");
+		const int ps3_video_resolution_rc = videoGetResolution(
+			g_ps3_video_state.displayMode.resolution, &g_ps3_video_resolution);
+		std::snprintf(ps3_video_log, sizeof(ps3_video_log), "V3 videoGetResolution ret=%d width=%u height=%u",
+			ps3_video_resolution_rc, (unsigned int)g_ps3_video_resolution.width,
+			(unsigned int)g_ps3_video_resolution.height);
+		ps3_boot_mark(ps3_video_log);
+		g_ps3_video_info_valid = (ps3_video_resolution_rc == 0);
+	}
+	ps3_boot_mark(g_ps3_video_info_valid ? "V4 cached video mode ready" : "V4 cached video mode unavailable");
 #endif
 
 #if defined(__PS3__)

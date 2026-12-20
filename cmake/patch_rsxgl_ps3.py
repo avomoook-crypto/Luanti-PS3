@@ -7,6 +7,29 @@ source = path.read_text()
 
 # The C implementation calls back into Luanti's PS3 boot logger.
 video_header = "#include <sysutil/video.h>"
+# RSXGL supports a newer PS3Aqua video_out API, but this target is
+# built against PSL1GHT. Force the same sysutil/video.h API used by the
+# working native Pong program; otherwise __has_include may select a
+# different videoOutGetState import on toolchains that expose video_out.h.
+compat_block = """#if __has_include(<sysutil/video_out.h>)
+// Compatibility for PS3Aqua PSL1GHT
+#include <sysutil/video_out.h>
+#define videoState videoOutState
+#define videoResolution videoOutResolution
+#define videoConfiguration videoOutConfiguration
+
+#define videoGetState videoOutGetState
+#define videoGetResolution videoOutGetResolution
+#define videoConfigure videoOutConfigure
+
+#define VIDEO_BUFFER_FORMAT_XRGB VIDEO_OUT_BUFFER_FORMAT_XRGB
+#define VIDEO_ASPECT_AUTO VIDEO_OUT_ASPECT_AUTO
+#else
+#include <sysutil/video.h>
+#endif"""
+if source.count(compat_block) != 1:
+    raise SystemExit("Expected exactly one RSXGL video API compatibility block")
+source = source.replace(compat_block, video_header, 1)
 if source.count(video_header) != 1:
     raise SystemExit("Expected exactly one PSL1GHT video header include")
 source = source.replace(

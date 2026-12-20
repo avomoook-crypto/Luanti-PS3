@@ -6,7 +6,6 @@
 #if defined(__PS3__)
 	#include <cstdio>
 	#include <fcntl.h>
-	#include <sysutil/video.h>
 	#include <unistd.h>
 	#include "ps3_build_id.h"
 #endif
@@ -169,20 +168,9 @@ void ps3_boot_mark(const char *message)
 #endif
 
 #if defined(__PS3__)
-// Cached before SDL/Irrlicht creates a video device. RSXGL must not call
-// videoGetState from inside EGL initialization on this target.
-static videoState g_ps3_video_state{};
-static videoResolution g_ps3_video_resolution{};
-static bool g_ps3_video_info_valid = false;
-
-extern "C" int ps3_get_cached_video_info(videoState *state, videoResolution *resolution)
-{
-	if (!g_ps3_video_info_valid || !state || !resolution)
-		return -1;
-	*state = g_ps3_video_state;
-	*resolution = g_ps3_video_resolution;
-	return 0;
-}
+// RSXGL provides this bootstrap so the PS3 RSX heap is initialized before
+// the first videoGetState call, matching the working PSL1GHT rsxInit sequence.
+extern "C" int rsxglPreparePS3Video(void);
 
 // C-linkage entry point used by the C-based RSXGL library for boot logging.
 extern "C" void ps3_boot_mark_c(const char *message)
@@ -195,31 +183,20 @@ int main(int argc, char *argv[])
 {
 	int retval;
 #if defined(__PS3__)
-	// Probe video before any Luanti, SDL, or Irrlicht startup code.
+	// Match the working Pong startup order: RSX/GCM and its heap must be
+	// initialized before querying the active GameOS video mode.
 	ps3_boot_log_start();
-	ps3_boot_mark("V0 before videoGetState");
-	const int ps3_video_state_rc = videoGetState(0, 0, &g_ps3_video_state);
-	char ps3_video_log[192];
+	ps3_boot_mark("V0 before RSXGL PS3 bootstrap");
+	const int ps3_video_prepare_rc = rsxglPreparePS3Video();
+	char ps3_video_log[96];
 	std::snprintf(ps3_video_log, sizeof(ps3_video_log),
-		"V1 ret=%d state=%u resolution=%u scan=%u conversion=%u aspect=%u refresh=%u",
-		ps3_video_state_rc, (unsigned int)g_ps3_video_state.state,
-		(unsigned int)g_ps3_video_state.displayMode.resolution,
-		(unsigned int)g_ps3_video_state.displayMode.scanMode,
-		(unsigned int)g_ps3_video_state.displayMode.conversion,
-		(unsigned int)g_ps3_video_state.displayMode.aspect,
-		(unsigned int)g_ps3_video_state.displayMode.refreshRates);
+		"V1 rsxglPreparePS3Video ret=%d", ps3_video_prepare_rc);
 	ps3_boot_mark(ps3_video_log);
-	ps3_boot_mark("V2 before videoGetResolution");
-	const int ps3_video_resolution_rc = videoGetResolution(
-		g_ps3_video_state.displayMode.resolution, &g_ps3_video_resolution);
-	std::snprintf(ps3_video_log, sizeof(ps3_video_log),
-		"V3 ret=%d width=%u height=%u",
-		ps3_video_resolution_rc, (unsigned int)g_ps3_video_resolution.width,
-		(unsigned int)g_ps3_video_resolution.height);
-	ps3_boot_mark(ps3_video_log);
-	g_ps3_video_info_valid = (ps3_video_state_rc == 0 && ps3_video_resolution_rc == 0);
-	ps3_boot_mark(g_ps3_video_info_valid ? "V4 cached video mode ready" : "V4 cached video mode unavailable");
-	ps3_boot_mark("01 main entered after early video probe");
+	if (ps3_video_prepare_rc != 0) {
+		ps3_boot_mark("V2 RSX/video bootstrap failed; stopping before SDL/Irrlicht");
+		return 1;
+	}
+	ps3_boot_mark("01 RSX and video mode ready before Luanti startup");
 #endif
 	debug_set_exception_handler();
 

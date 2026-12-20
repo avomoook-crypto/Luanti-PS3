@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1] if len(sys.argv) > 1 else "src/library/egl.c")
+source = path.read_text()
+
+def replace_once(old, new, label):
+    global source
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit("%s: expected one match, got %d" % (label, count))
+    source = source.replace(old, new, 1)
+
+# Match the known-working PSL1GHT startup path: rsxInit() performs both
+# gcmInitBodyEx() and rsxHeapInit() before videoGetState() is queried.
+replace_once(
+    "static int rsxegl_initialized = 0;",
+    """static int rsxegl_initialized = 0;
+static int rsxegl_gcm_initialized = 0;
+static int rsxegl_video_ready = 0;
+int rsxglPreparePS3Video(void);""",
+    "RSX bootstrap state"
+)
+
+display_start = source.index("EGLAPI EGLDisplay EGLAPIENTRY\neglGetDisplay(")
+display_end = source.index("\n}\n", display_start) + 3
+source = source[:display_start] + """EGLAPI EGLDisplay EGLAPIENTRY
+eglGetDisplay(EGLNativeDisplayType display_id)
+{
+  if(display_id != EGL_DEFAULT_DISPLAY) {
+    RSXEGL_ERROR(EGL_BAD_PARAMETER,EGL_NO_DISPLAY);
+  }
+
+  ps3_boot_mark_c("G1 before prepared RSX/video mode");
+  if(rsxglPreparePS3Video() != 0) {
+    ps3_boot_mark_c("G2 RSX/video preparation failed");
+    RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_NO_DISPLAY);
+  }
+  ps3_boot_mark_c("G3 prepared RSX/video mode ready");
+
+  RSXEGL_NOERROR(&rsxegl_display);
+}
+""" + source[display_end:]
+
+replace_once(
+    "static struct pipe_screen * rsx_screen = 0;",
+    """static struct pipe_screen * rsx_screen = 0;
+
+int rsxglPreparePS3Video(void)
+{
+  int ret;
+
+  if(!rsxegl_gcm_initialized) {
+    rsx_shared_memory = memalign(1024*1024,rsxgl_init_parameters.gcm_buffer_size);
+    if(rsx_shared_memory == 0) {
+      ps3_boot_mark_c("G4 RSX shared-memory allocation failed");
+      return -1;
+    }
+
+    ps3_boot_mark_c("G5 before rsxInit");
+    ret = rsxInit(&rsx_gcm_context,
+        rsxgl_init_parameters.command_buffer_length * sizeof(uint32_t),
+        rsxgl_init_parameters.gcm_buffer_size,rsx_shared_memory);
+    if(ret != 0 || rsx_gcm_context == 0) {
+      ps3_boot_mark_c("G6 rsxInit failed");
+      return -2;
+    }
+    rsxegl_gcm_initialized = 1;
+    ps3_boot_mark_c("G6 after rsxInit: GCM and RSX heap ready");
+  }
+
+  if(!rsxegl_video_ready) {
+    ps3_boot_mark_c("V0 before videoGetState (after rsxInit)");
+    if(videoGetState(0,0,&rsxegl_display.state) != 0) {
+      ps3_boot_mark_c("V1 videoGetState returned an error");
+      return -3;
+    }
+    ps3_boot_mark_c("V1 after videoGetState");
+
+    if(rsxegl_display.state.state != 0) {
+      ps3_boot_mark_c("V2 video state is not ready");
+      return -4;
+    }
+
+    ps3_boot_mark_c("V3 before videoGetResolution");
+    if(videoGetResolution(rsxegl_display.state.displayMode.resolution,
+          &rsxegl_display.resolution) != 0) {
+      ps3_boot_mark_c("V4 videoGetResolution returned an error");
+      return -5;
+    }
+    ps3_boot_mark_c("V4 after videoGetResolution");
+    rsxegl_video_ready = 1;
+  }
+
+  return 0;
+}""",
+    "early RSX bootstrap helper"
+)
+
+init_start = source.index("EGLAPI EGLBoolean EGLAPIENTRY\neglInitialize(")
+init_end = source.index("\n#define RSXEGL_CHECK_INITIALIZED(RETURN)", init_start)
+source = source[:init_start] + """EGLAPI EGLBoolean EGLAPIENTRY
+eglInitialize(EGLDisplay dpy,EGLint * major,EGLint * minor)
+{
+  RSXEGL_CHECK_DISPLAY(dpy,EGL_FALSE);
+
+  if(!rsxegl_gcm_initialized || !rsxegl_video_ready) {
+    if(rsxglPreparePS3Video() != 0) {
+      RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_FALSE);
+    }
+  }
+
+  if(rsxegl_initialized == 0) {
+    gcmSetFlipMode(GCM_FLIP_VSYNC);
+    gcmResetFlipStatus();
+
+    ps3_boot_mark_c("G7 before nvfx_screen_create");
+    rsx_screen = nvfx_screen_create(0);
+    ps3_boot_mark_c("G8 after nvfx_screen_create");
+    if(rsx_screen == 0) {
+      RSXEGL_ERROR(EGL_BAD_ALLOC,EGL_FALSE);
+    }
+
+    rsxegl_initialized = 1;
+  }
+
+  if(major != 0) *major = 1;
+  if(minor != 0) *minor = 4;
+
+  RSXEGL_NOERROR(EGL_TRUE);
+}
+""" + source[init_end:]
+
+if "ps3_get_cached_video_info" in source:
+    raise SystemExit("Legacy cached-video callback remains in RSXGL")
+if "int r = gcmInitBodyEx(" in source:
+    raise SystemExit("EGL still initializes a second GCM context directly")
+if "rsxInit(&rsx_gcm_context" not in source:
+    raise SystemExit("RSXGL does not use PSL1GHT rsxInit")
+if "videoGetState(0,0,&rsxegl_display.state)" not in source:
+    raise SystemExit("PSL1GHT video state query is missing")
+path.write_text(source)
+print("RSXGL patched: complete rsxInit() precedes videoGetState(), and EGL reuses that context")

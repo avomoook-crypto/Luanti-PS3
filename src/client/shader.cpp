@@ -22,6 +22,13 @@
 
 #include <mt_opengl.h>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_SHADER_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_SHADER_MARK(message) ((void)0)
+#endif
+
 /*
 	A cache from shader name to shader path
 */
@@ -584,7 +591,11 @@ u32 ShaderSource::getShaderIdDirect(const std::string &name,
 	info.base_material = base_mat;
 	info.setter_cb.grab(setter_cb);
 
+	if (name == "cloud_shader")
+		PS3_SHADER_MARK("SHADER-0 before generateShader cloud_shader");
 	generateShader(info);
+	if (name == "cloud_shader")
+		PS3_SHADER_MARK("SHADER-1 generateShader cloud_shader returned");
 
 	/*
 		Add shader to caches
@@ -876,10 +887,16 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 			<< submittedVersion(vertex_shader) << " fragment="
 			<< submittedVersion(fragment_shader) << std::endl;
 #endif
+	if (name == "cloud_shader")
+		PS3_SHADER_MARK("SHADER-2 before addHighLevelShaderMaterial cloud_shader");
 	s32 shadermat = gpu->addHighLevelShaderMaterial(
 		vertex_shader.c_str(), fragment_shader.c_str(), geometry_shader_ptr,
 		log_name.c_str(), scene::EPT_TRIANGLES, scene::EPT_TRIANGLES, 0,
 		cb.get(), shaderinfo.base_material);
+	if (name == "cloud_shader")
+		PS3_SHADER_MARK(shadermat == -1 ?
+			"SHADER-3 addHighLevelShaderMaterial FAILED cloud_shader" :
+			"SHADER-3 addHighLevelShaderMaterial succeeded cloud_shader");
 	if (shadermat == -1) {
 		errorstream << "generateShader(): failed to generate shaders for "
 			<< log_name << std::endl;

@@ -569,6 +569,8 @@ jobs:
           export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
           CONTENTID="UP0001-LUAN00001_00-0000000000000000"
           APPID="LUAN00001"
+          build_pkg="$RUNNER_TEMP/Luanti-PS3-HEN-Build-${GITHUB_RUN_NUMBER}.pkg"
+          gnpdrm_pkg="$RUNNER_TEMP/Luanti-PS3-HEN-Build-${GITHUB_RUN_NUMBER}.gnpdrm.pkg"
           stage="$RUNNER_TEMP/luanti-ps3-stage"
           pkgroot="$RUNNER_TEMP/luanti-ps3-pkg"
           mkdir -p "$pkgroot/USRDIR"
@@ -630,16 +632,16 @@ jobs:
           PY
           "$PS3DEV/bin/sfo" --title "Luanti" --appid "$APPID" -f "$PS3DEV/bin/sfo.xml" "$pkgroot/PARAM.SFO"
           cp "$PS3DEV/bin/ICON0.PNG" "$pkgroot/ICON0.PNG"
-          "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$RUNNER_TEMP/Luanti-PS3-HEN-Build-${GITHUB_RUN_NUMBER}.pkg"
-          "$PS3DEV/bin/pkg" -l "$RUNNER_TEMP/Luanti-PS3.pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
+          "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$build_pkg"
+          "$PS3DEV/bin/pkg" -l "$build_pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -q "USRDIR/EBOOT.BIN" "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -q "PARAM.SFO" "$RUNNER_TEMP/luanti-pkg-list.txt"
-          cp "$RUNNER_TEMP/Luanti-PS3.pkg" "$RUNNER_TEMP/Luanti-PS3-HEN-Build-${GITHUB_RUN_NUMBER}.gnpdrm.pkg"
-          "$PS3DEV/bin/package_finalize" "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg"
-          mv -f "$RUNNER_TEMP/Luanti-PS3.gnpdrm.pkg" "$RUNNER_TEMP/Luanti-PS3.pkg"
-          test -s "$RUNNER_TEMP/Luanti-PS3.pkg"
-          file "$RUNNER_TEMP/Luanti-PS3.pkg"
-          ls -lh "$RUNNER_TEMP/Luanti-PS3.pkg"
+          cp "$build_pkg" "$gnpdrm_pkg"
+          "$PS3DEV/bin/package_finalize" "$gnpdrm_pkg"
+          mv -f "$gnpdrm_pkg" "$build_pkg"
+          test -s "$build_pkg"
+          file "$build_pkg"
+          ls -lh "$build_pkg"
 
       - name: Upload PS3HEN package candidate
         uses: actions/upload-artifact@v4

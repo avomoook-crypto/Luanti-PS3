@@ -24,6 +24,14 @@ DEALINGS IN THE SOFTWARE.
 */
 
 #include "threading/thread.h"
+
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_THREAD_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_THREAD_MARK(message) ((void)0)
+#endif
+
 #include "threading/mutex_auto_lock.h"
 #include "log_internal.h"
 #include "porting.h"
@@ -119,14 +127,17 @@ bool Thread::start()
 	// FIXME: what if this fails, or if already locked by same thread?
 	std::unique_lock sf_lock(m_start_finished_mutex, std::try_to_lock);
 
+	PS3_THREAD_MARK("THR-01 before std::thread construction");
 	try {
 		m_thread_obj = new std::thread(threadProc, this);
 	} catch (const std::system_error &e) {
 		return false;
 	}
 
+	PS3_THREAD_MARK("THR-02 std::thread constructed; waiting for entry");
 	while (!m_running)
 		sleep_ms(1);
+	PS3_THREAD_MARK("THR-03 worker marked running");
 
 	// Allow spawned thread to continue
 	sf_lock.unlock();
@@ -180,12 +191,14 @@ void Thread::threadProc(Thread *thr)
 	thr->m_kernel_thread_id = thread_self();
 #endif
 
+	PS3_THREAD_MARK("THR-04 threadProc entered");
 	current_thread = thr;
 
 	thr->setName(thr->m_name);
 
 	g_logger.registerThread(thr->m_name);
 	thr->m_running = true;
+	PS3_THREAD_MARK("THR-05 worker marked running in threadProc");
 
 	// Wait for the thread that started this one to finish initializing the
 	// thread handle so that getThreadId/getThreadHandle will work.

@@ -35,6 +35,14 @@ extern "C" {
 #include "script/common/c_content.h"
 #include <limits>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_BASE_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_BASE_MARK(message) ((void)0)
+#endif
+
+
 
 class ModNameStorer
 {
@@ -87,10 +95,13 @@ ScriptApiBase::ScriptApiBase(ScriptingType type):
 	m_lock_recursion_count = 0;
 #endif
 
+	PS3_BASE_MARK("SAB-01 constructor entered");
 	// Make sure Lua uses the right locale
 	setlocale(LC_NUMERIC, "C");
 
+	PS3_BASE_MARK("SAB-02 before luaL_newstate");
 	m_luastack = luaL_newstate();
+	PS3_BASE_MARK("SAB-03 after luaL_newstate");
 	FATAL_ERROR_IF(!m_luastack, "luaL_newstate() failed");
 
 	lua_atpanic(m_luastack, &luaPanic);
@@ -105,6 +116,7 @@ ScriptApiBase::ScriptApiBase(ScriptingType type):
 		clientOpenLibs(m_luastack);
 	else
 		luaL_openlibs(m_luastack);
+	PS3_BASE_MARK("SAB-04 after opening Lua libraries");
 
 	// Load bit library
 	lua_pushcfunction(m_luastack, luaopen_bit);
@@ -192,6 +204,7 @@ ScriptApiBase::ScriptApiBase(ScriptingType type):
 
 	lua_pushstring(m_luastack, porting::getPlatformName());
 	lua_setglobal(m_luastack, "PLATFORM");
+	PS3_BASE_MARK("SAB-05 constructor completed");
 }
 
 ScriptApiBase::~ScriptApiBase()

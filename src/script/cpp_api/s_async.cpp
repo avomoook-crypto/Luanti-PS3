@@ -16,6 +16,8 @@ extern "C" {
 #include "settings.h"
 #include "porting.h"
 #include "filesys.h"
+#include "util/hashing.h"
+#include "util/hex.h"
 #include "util/thread.h"
 #include "common/c_internal.h"
 #include "common/c_packer.h"
@@ -262,6 +264,34 @@ void AsyncEngine::stepStuckWarning()
 /******************************************************************************/
 bool AsyncEngine::prepareEnvironment(lua_State* L, int top)
 {
+	// Run isolated platform smoke tests before loading builtin/init.lua. These
+	// keep the loader investigation from depending on the contents of that file.
+	PS3_ASYNC_MARK("SELFTEST-SHA256-01 before SHA256 abc");
+	const std::string sha256_abc = hex_encode(hashing::sha256("abc"));
+	if (sha256_abc == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
+		PS3_ASYNC_MARK("SELFTEST-SHA256-02 PASS");
+	} else {
+		errorstream << "PS3 SHA256 self-test FAILED: " << sha256_abc << std::endl;
+		PS3_ASYNC_MARK("SELFTEST-SHA256-02 FAIL");
+	}
+
+	PS3_ASYNC_MARK("SELFTEST-LUA-01 before luaL_loadbuffer");
+	static constexpr char lua_smoke[] = "return 1";
+	const int lua_smoke_result = luaL_loadbuffer(L, lua_smoke,
+			sizeof(lua_smoke) - 1, "=ps3-lua-loadbuffer-smoke");
+	if (lua_smoke_result == 0) {
+		lua_pop(L, 1); // Discard the compiled smoke-test chunk.
+		PS3_ASYNC_MARK("SELFTEST-LUA-02 PASS");
+	} else {
+		const char *lua_smoke_error = lua_tostring(L, -1);
+		errorstream << "PS3 Lua loadbuffer self-test FAILED ("
+				<< lua_smoke_result << "): "
+				<< (lua_smoke_error ? lua_smoke_error : "(no Lua error string)")
+				<< std::endl;
+		lua_pop(L, 1);
+		PS3_ASYNC_MARK("SELFTEST-LUA-02 FAIL");
+	}
+
 	PS3_ASYNC_MARK("ASY-ENV-01 before state initializers");
 	for (const auto &init : stateInitializers) {
 		PS3_ASYNC_MARK("ASY-ENV-02 before state initializer");

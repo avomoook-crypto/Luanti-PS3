@@ -269,14 +269,19 @@ bool AsyncEngine::prepareEnvironment(lua_State* L, int top)
 		PS3_ASYNC_MARK("ASY-ENV-03 state initializer completed");
 	}
 	PS3_ASYNC_MARK("ASY-ENV-04 before builtin init.lua");
-
+	PS3_ASYNC_MARK("ASY-ENV-04A before setting INIT global");
 	lua_pushstring(L, initType);
 	lua_setglobal(L, "INIT");
+	PS3_ASYNC_MARK("ASY-ENV-04B after setting INIT global");
 
+	PS3_ASYNC_MARK("ASY-ENV-04C before getScriptApiBase");
 	auto *script = ModApiBase::getScriptApiBase(L);
+	PS3_ASYNC_MARK("ASY-ENV-04D after getScriptApiBase");
 	try {
-		script->loadMod(ScriptApiBase::getBuiltinLuaPath() + DIR_DELIM "init.lua",
-			BUILTIN_MOD_NAME);
+		PS3_ASYNC_MARK("ASY-ENV-04E before builtin path construction");
+		const std::string builtin_init_path = ScriptApiBase::getBuiltinLuaPath() + DIR_DELIM + "init.lua";
+		PS3_ASYNC_MARK("ASY-ENV-04F after builtin path construction");
+		script->loadMod(builtin_init_path, BUILTIN_MOD_NAME);
 		script->checkSetByBuiltin();
 		PS3_ASYNC_MARK("ASY-ENV-05 builtin init.lua completed");
 	} catch (const ModError &e) {

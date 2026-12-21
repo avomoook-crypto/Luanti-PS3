@@ -14,6 +14,7 @@ on:
       - "cmake/toolchains/ps3dev.cmake"
       - "cmake/validate_ps3_imports.py"
       - "cmake/patch_rsxgl_ps3.py"
+      - "cmake/audit_ps3_gl_symbols.py"
       - "cmake/ps3_compat.h"
       - "cmake/ps3_std_threads.h"
       - "src/porting.h"
@@ -138,6 +139,15 @@ jobs:
           test -f "$PS3DEV/ppu/include/EGL/egl.h"
           test -f "$PS3DEV/ppu/lib/libEGL.a"
           test -f "$PS3DEV/ppu/lib/libGL.a"
+
+      - name: Audit Luanti GL calls against RSXGL exports
+        run: |
+          set -euo pipefail
+          export PS3DEV="${PS3DEV:-/usr/local/ps3dev}"
+          python3 "$GITHUB_WORKSPACE/cmake/audit_ps3_gl_symbols.py" \
+            --root "$GITHUB_WORKSPACE" \
+            --nm "$PS3DEV/ppu/bin/powerpc64-ps3-elf-nm" \
+            --libraries "$PS3DEV/ppu/lib/libGL.a" "$PS3DEV/ppu/lib/libEGL.a"
 
       - name: Build SDL2 PSL1GHT input backend
         run: |

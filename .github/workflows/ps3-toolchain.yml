@@ -24,6 +24,7 @@ on:
       - "src/script/scripting_mainmenu.cpp"
       - "src/script/cpp_api/s_async.cpp"
       - "src/script/cpp_api/s_base.cpp"
+      - "src/script/cpp_api/s_security.cpp"
       - "src/threading/thread.cpp"
       - "src/settings.cpp"
       - "src/filesys.cpp"

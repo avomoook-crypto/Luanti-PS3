@@ -12,6 +12,7 @@
 #include "filesys.h"
 #include "porting.h"
 #include "server.h"
+#include <exception>
 #if CHECK_CLIENT_BUILD()
 #include "client/client.h"
 #include "client/mod_vfs.h"
@@ -312,10 +313,28 @@ void ScriptApiBase::loadScript(const std::string &script_path)
 		PS3_BASE_MARK("SCRIPT-LOAD-01 before builtin file load/compile");
 
 	bool ok;
-	if (ScriptApiSecurity::isSecure(L)) {
-		ok = ScriptApiSecurity::safeLoadFile(L, script_path.c_str());
-	} else {
-		ok = !luaL_loadfile(L, script_path.c_str());
+	try {
+		if (ScriptApiSecurity::isSecure(L)) {
+			ok = ScriptApiSecurity::safeLoadFile(L, script_path.c_str());
+		} else {
+			ok = !luaL_loadfile(L, script_path.c_str());
+		}
+	} catch (const ModError &e) {
+		if (is_builtin_init) {
+			PS3_BASE_MARK("SCRIPT-LOAD-EXC ModError escaped loader");
+			errorstream << "PS3 builtin loader ModError: " << e.what() << std::endl;
+		}
+		throw;
+	} catch (const std::exception &e) {
+		if (is_builtin_init) {
+			PS3_BASE_MARK("SCRIPT-LOAD-EXC std::exception escaped loader");
+			errorstream << "PS3 builtin loader exception: " << e.what() << std::endl;
+		}
+		throw;
+	} catch (...) {
+		if (is_builtin_init)
+			PS3_BASE_MARK("SCRIPT-LOAD-EXC unknown exception escaped loader");
+		throw;
 	}
 	if (is_builtin_init)
 		PS3_BASE_MARK("SCRIPT-LOAD-02 after builtin file load/compile");

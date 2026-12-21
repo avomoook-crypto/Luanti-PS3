@@ -586,6 +586,125 @@ jobs:
           if [ ! -d "$RUNNER_TEMP/PSL1GHT-src/.git" ]; then
             git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git "$RUNNER_TEMP/PSL1GHT-src"
           fi
+          # PSL1GHT's host pkg utility had MAX_FILES=1024 and silently emitted
+          # truncated PKGs. Luanti plus minetest_game exceeds that limit. Raise
+          # the limit and move per-directory collection buffers to the heap so
+          # the larger bound does not consume the process stack recursively.
+          python3 - "$RUNNER_TEMP/PSL1GHT-src/tools/sfo_pkg/pkg.c" <<'PY'
+          import pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+
+          def replace_once(old, new, label):
+              global source
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit("Expected one " + label + "; found " + str(count))
+              source = source.replace(old, new, 1)
+
+          replace_once("#define MAX_FILES 1024", "#define MAX_FILES 8192",
+                       "PSL1GHT pkg MAX_FILES definition")
+
+          replace_once(
+              "    char files_list[MAX_FILES][260];\n"
+              "    char dirs_list[MAX_FILES][260];\n"
+              "    int  nfiles = 0, ndirs = 0;\n",
+              "    char (*files_list)[260] = calloc(MAX_FILES, sizeof(*files_list));\n"
+              "    char (*dirs_list)[260] = calloc(MAX_FILES, sizeof(*dirs_list));\n"
+              "    if (!files_list || !dirs_list) {\n"
+              "        fprintf(stderr, \"PKG: out of memory collecting directory entries\\n\");\n"
+              "        free(files_list);\n"
+              "        free(dirs_list);\n"
+              "        FindClose(h);\n"
+              "        return;\n"
+              "    }\n"
+              "    int  nfiles = 0, ndirs = 0;\n",
+              "Windows pkg directory buffers")
+
+          replace_once(
+              "        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)\n"
+              "            snprintf(dirs_list[ndirs++], 260, \"%s\", full);\n"
+              "        else\n"
+              "            snprintf(files_list[nfiles++], 260, \"%s\", full);\n",
+              "        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {\n"
+              "            if (ndirs < MAX_FILES)\n"
+              "                snprintf(dirs_list[ndirs++], 260, \"%s\", full);\n"
+              "        } else if (nfiles < MAX_FILES) {\n"
+              "            snprintf(files_list[nfiles++], 260, \"%s\", full);\n"
+              "        }\n",
+              "Windows pkg child bounds")
+
+          replace_once(
+              "        get_files(dirs_list[i], original);\n"
+              "    }\n"
+              "}\n"
+              "#else  /* POSIX */",
+              "        get_files(dirs_list[i], original);\n"
+              "    }\n"
+              "    free(files_list);\n"
+              "    free(dirs_list);\n"
+              "}\n"
+              "#else  /* POSIX */",
+              "Windows pkg buffer cleanup")
+
+          replace_once(
+              "    char files_list[MAX_FILES][512];\n"
+              "    char dirs_list[MAX_FILES][512];\n"
+              "    int  nfiles = 0, ndirs = 0;\n",
+              "    char (*files_list)[512] = calloc(MAX_FILES, sizeof(*files_list));\n"
+              "    char (*dirs_list)[512] = calloc(MAX_FILES, sizeof(*dirs_list));\n"
+              "    if (!files_list || !dirs_list) {\n"
+              "        fprintf(stderr, \"PKG: out of memory collecting directory entries\\n\");\n"
+              "        free(files_list);\n"
+              "        free(dirs_list);\n"
+              "        closedir(dp);\n"
+              "        return;\n"
+              "    }\n"
+              "    int  nfiles = 0, ndirs = 0;\n",
+              "POSIX pkg directory buffers")
+
+          replace_once(
+              "        if (S_ISDIR(st.st_mode))\n"
+              "            snprintf(dirs_list[ndirs++], 512, \"%s\", full);\n"
+              "        else\n"
+              "            snprintf(files_list[nfiles++], 512, \"%s\", full);\n",
+              "        if (S_ISDIR(st.st_mode)) {\n"
+              "            if (ndirs < MAX_FILES)\n"
+              "                snprintf(dirs_list[ndirs++], 512, \"%s\", full);\n"
+              "        } else if (nfiles < MAX_FILES) {\n"
+              "            snprintf(files_list[nfiles++], 512, \"%s\", full);\n"
+              "        }\n",
+              "POSIX pkg child bounds")
+
+          replace_once(
+              "        collect_dir(dirs_list[i], original);\n"
+              "    }\n"
+              "}\n"
+              "static void get_files(const char *folder, const char *original)",
+              "        collect_dir(dirs_list[i], original);\n"
+              "    }\n"
+              "    free(files_list);\n"
+              "    free(dirs_list);\n"
+              "}\n"
+              "static void get_files(const char *folder, const char *original)",
+              "POSIX pkg buffer cleanup")
+
+          replace_once(
+              "    g_file_count = 0;\n"
+              "    get_files(folder, folder);\n\n"
+              "    int item_count = g_file_count;",
+              "    g_file_count = 0;\n"
+              "    get_files(folder, folder);\n"
+              "    if (g_file_count >= MAX_FILES) {\n"
+              "        fprintf(stderr, \"PKG: %d-entry limit reached; refusing a possibly truncated package\\n\", MAX_FILES);\n"
+              "        return;\n"
+              "    }\n\n"
+              "    int item_count = g_file_count;",
+              "PKG truncated-package guard")
+
+          path.write_text(source)
+          print("Patched PSL1GHT pkg.c: MAX_FILES=8192; recursive buffers allocated on heap.")
+          PY
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" -j"$(nproc)"
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/geohot" install
           make -C "$RUNNER_TEMP/PSL1GHT-src/tools/sprxlinker" -j"$(nproc)"
@@ -595,6 +714,7 @@ jobs:
           for tool in make_self_npdrm package_finalize sprxlinker sfo pkg; do
             test -x "$PS3DEV/bin/$tool"
           done
+          "$PS3DEV/bin/pkg" --version
           test -f "$PS3DEV/bin/sfo.xml"
           test -f "$PS3DEV/bin/ICON0.PNG"
 
@@ -669,6 +789,9 @@ jobs:
           cp "$PS3DEV/bin/ICON0.PNG" "$pkgroot/ICON0.PNG"
           "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$build_pkg"
           "$PS3DEV/bin/pkg" -l "$build_pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
+          pkg_entry_count="$(grep -Ec '^[[:space:]]+(raw data|directory):[+-]' "$RUNNER_TEMP/luanti-pkg-list.txt")"
+          echo "Validated PKG directory entries: $pkg_entry_count"
+          test "$pkg_entry_count" -gt 1024
           grep -Fq "/USRDIR/EBOOT.BIN" "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -Fq "/USRDIR/textures/base/pack/logo.png" "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -Fq "/USRDIR/builtin/init.lua" "$RUNNER_TEMP/luanti-pkg-list.txt"

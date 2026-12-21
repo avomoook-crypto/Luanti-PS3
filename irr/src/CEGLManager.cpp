@@ -21,6 +21,27 @@ extern void ps3_boot_mark(const char *message);
 namespace video
 {
 
+#ifdef _IRR_PS3_PLATFORM_
+static unsigned int ps3ProcLookupCount = 0;
+static unsigned int ps3ProcNullCount = 0;
+static char ps3ProcMissingNames[8][96] = {{0}};
+static unsigned int ps3ProcMissingStored = 0;
+
+void irrPs3ReportProcLookupStats()
+{
+	char marker[160];
+	std::snprintf(marker, sizeof(marker),
+		"PGL lookup summary: total=%u null=%u first_missing=%u",
+		ps3ProcLookupCount, ps3ProcNullCount, ps3ProcMissingStored);
+	EGL_PS3_BOOT_MARK(marker);
+	for (unsigned int i = 0; i < ps3ProcMissingStored; ++i) {
+		std::snprintf(marker, sizeof(marker), "PGL missing #%u: %.90s",
+			i + 1, ps3ProcMissingNames[i]);
+		EGL_PS3_BOOT_MARK(marker);
+	}
+}
+#endif
+
 CEGLManager::CEGLManager() :
 		IContextManager(), EglWindow(0), EglDisplay(EGL_NO_DISPLAY),
 		EglSurface(EGL_NO_SURFACE), EglContext(EGL_NO_CONTEXT), EglConfig(0), MajorVersion(0), MinorVersion(0)
@@ -561,16 +582,19 @@ const SExposedVideoData &CEGLManager::getContext() const
 
 void *CEGLManager::getProcAddress(const std::string &procName)
 {
+	void *proc = (void *)eglGetProcAddress(procName.c_str());
 #ifdef _IRR_PS3_PLATFORM_
-	static unsigned int lookupCount = 0;
-	++lookupCount;
-	if ((lookupCount & 15U) == 1U) {
-		char marker[96];
-		std::snprintf(marker, sizeof(marker), "PGL lookup %u: %.48s", lookupCount, procName.c_str());
-		EGL_PS3_BOOT_MARK(marker);
+	++ps3ProcLookupCount;
+	if (proc == 0) {
+		++ps3ProcNullCount;
+		if (ps3ProcMissingStored < 8) {
+			std::snprintf(ps3ProcMissingNames[ps3ProcMissingStored],
+				sizeof(ps3ProcMissingNames[0]), "%.95s", procName.c_str());
+			++ps3ProcMissingStored;
+		}
 	}
 #endif
-	return (void *)eglGetProcAddress(procName.c_str());
+	return proc;
 }
 
 bool CEGLManager::swapBuffers()

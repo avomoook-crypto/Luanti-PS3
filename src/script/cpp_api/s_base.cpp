@@ -304,13 +304,27 @@ void ScriptApiBase::loadScript(const std::string &script_path)
 
 	int error_handler = PUSH_ERROR_HANDLER(L);
 
+	const bool is_builtin_init = script_path.find("builtin") != std::string::npos &&
+		script_path.find("init.lua") != std::string::npos;
+	if (is_builtin_init)
+		PS3_BASE_MARK("SCRIPT-LOAD-01 before builtin file load/compile");
+
 	bool ok;
 	if (ScriptApiSecurity::isSecure(L)) {
 		ok = ScriptApiSecurity::safeLoadFile(L, script_path.c_str());
 	} else {
 		ok = !luaL_loadfile(L, script_path.c_str());
 	}
-	ok = ok && !lua_pcall(L, 0, 0, error_handler);
+	if (is_builtin_init)
+		PS3_BASE_MARK("SCRIPT-LOAD-02 after builtin file load/compile");
+
+	if (ok) {
+		if (is_builtin_init)
+			PS3_BASE_MARK("SCRIPT-LOAD-03 before builtin lua_pcall");
+		ok = !lua_pcall(L, 0, 0, error_handler);
+		if (is_builtin_init)
+			PS3_BASE_MARK("SCRIPT-LOAD-04 after builtin lua_pcall");
+	}
 	if (!ok) {
 		const char *error_msg = lua_tostring(L, -1);
 		if (!error_msg)

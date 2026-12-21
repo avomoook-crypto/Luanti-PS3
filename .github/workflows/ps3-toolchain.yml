@@ -517,11 +517,30 @@ jobs:
           cmake --build "$RUNNER_TEMP/luanti-ps3-configure" --target luanti --parallel 2
           mkdir -p "$RUNNER_TEMP/luanti-ps3-stage"
           cmake --install "$RUNNER_TEMP/luanti-ps3-configure" --prefix "$RUNNER_TEMP/luanti-ps3-stage" --component Unspecified
+          stage="$RUNNER_TEMP/luanti-ps3-stage"
+          # CMake installs the run-in-place data tree, but keep an explicit
+          # source-tree fallback for assets that the console needs at startup.
+          # In particular, the menu logo and GUI textures must be inside USRDIR.
+          mkdir -p "$stage/client" "$stage/textures"
+          cp -a "$GITHUB_WORKSPACE/builtin" "$stage/"
+          cp -a "$GITHUB_WORKSPACE/client/shaders" "$stage/client/"
+          cp -a "$GITHUB_WORKSPACE/textures/base" "$stage/textures/"
+          test -s "$stage/textures/base/pack/logo.png"
+          test -s "$stage/client/shaders/Irrlicht/Solid.vsh"
+          test -s "$stage/client/shaders/Irrlicht/Solid.fsh"
+          test -d "$stage/builtin"
           git clone --depth 1 https://github.com/luanti-org/minetest_game.git "$RUNNER_TEMP/minetest_game"
-          mkdir -p "$RUNNER_TEMP/luanti-ps3-stage/games"
-          cp -a "$RUNNER_TEMP/minetest_game" "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game"
-          rm -rf "$RUNNER_TEMP/luanti-ps3-stage/games/minetest_game/.git"
-          find "$RUNNER_TEMP/luanti-ps3-stage" -type f -maxdepth 6 -print
+          mkdir -p "$stage/games"
+          cp -a "$RUNNER_TEMP/minetest_game" "$stage/games/minetest_game"
+          rm -rf "$stage/games/minetest_game/.git"
+          test -s "$stage/games/minetest_game/game.conf"
+          test -d "$stage/games/minetest_game/mods"
+          mod_count="$(find "$stage/games/minetest_game/mods" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+          echo "Packaged minetest_game mod directories: $mod_count"
+          test "$mod_count" -ge 10
+          echo "=== Required packaged startup assets ==="
+          ls -lh "$stage/textures/base/pack/logo.png" "$stage/client/shaders/Irrlicht/Solid.vsh" "$stage/client/shaders/Irrlicht/Solid.fsh"
+          find "$stage" -type f -maxdepth 6 -print
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec file {} \;
           find "$RUNNER_TEMP/luanti-ps3-stage" -type f -name luanti -exec powerpc64-ps3-elf-readelf -h {} \;
 

@@ -42,6 +42,10 @@ extern void ps3_boot_mark(const char *message);
 namespace video
 {
 
+#ifdef _IRR_PS3_PLATFORM_
+void irrPs3ReportProcLookupStats();
+#endif
+
 struct VertexAttribute
 {
 	enum Mode : u8
@@ -289,6 +293,7 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 {
 	try {
 #ifdef _IRR_PS3_PLATFORM_
+		irrPs3ReportProcLookupStats();
 		IRR_PS3_DRIVER_MARK("F1 before initVersion");
 #endif
 		initVersion();

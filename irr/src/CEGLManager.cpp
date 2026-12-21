@@ -575,7 +575,30 @@ void *CEGLManager::getProcAddress(const std::string &procName)
 
 bool CEGLManager::swapBuffers()
 {
-	return (eglSwapBuffers(EglDisplay, EglSurface) == EGL_TRUE);
+#if defined(_IRR_PS3_PLATFORM_)
+	static unsigned int ps3EglSwapCount = 0;
+	if (ps3EglSwapCount < 2)
+		EGL_PS3_BOOT_MARK(ps3EglSwapCount == 0 ?
+				"PRESENT_TEST entering first eglSwapBuffers" :
+				"PRESENT_TEST entering second eglSwapBuffers");
+#endif
+	const EGLBoolean result = eglSwapBuffers(EglDisplay, EglSurface);
+#if defined(_IRR_PS3_PLATFORM_)
+	if (ps3EglSwapCount < 2) {
+		char message[128];
+		std::snprintf(message, sizeof(message), "PRESENT_TEST eglSwapBuffers #%u returned %s",
+				ps3EglSwapCount + 1, result == EGL_TRUE ? "EGL_TRUE" : "EGL_FALSE");
+		EGL_PS3_BOOT_MARK(message);
+		if (result != EGL_TRUE) {
+			const EGLint error = eglGetError();
+			std::snprintf(message, sizeof(message), "PRESENT_TEST eglGetError=0x%04x",
+					static_cast<unsigned int>(error));
+			EGL_PS3_BOOT_MARK(message);
+		}
+	}
+	++ps3EglSwapCount;
+#endif
+	return result == EGL_TRUE;
 }
 
 bool CEGLManager::testEGLError()

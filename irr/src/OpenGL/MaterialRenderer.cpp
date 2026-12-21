@@ -3,6 +3,9 @@
 // For conditions of distribution and use, see copyright notice in irrlicht.h
 
 #include "MaterialRenderer.h"
+#ifdef _IRR_PS3_PLATFORM_
+#include <cstdio>
+#endif
 
 #include "EVertexAttributes.h"
 #include "IGPUProgrammingServices.h"
@@ -108,17 +111,17 @@ void COpenGL3MaterialRenderer::init(s32 &outMaterialTypeNr,
 		return;
 
 	if (vertexShaderProgram)
-		if (!createShader(GL_VERTEX_SHADER, vertexShaderProgram))
+		if (!createShader(GL_VERTEX_SHADER, vertexShaderProgram, debugName))
 			return;
 
 	if (pixelShaderProgram)
-		if (!createShader(GL_FRAGMENT_SHADER, pixelShaderProgram))
+		if (!createShader(GL_FRAGMENT_SHADER, pixelShaderProgram, debugName))
 			return;
 
 	for (u32 i = 0; i < EVA_COUNT; ++i)
 		GL.BindAttribLocation(Program, i, sBuiltInVertexAttributeNames[i]);
 
-	if (!linkProgram())
+	if (!linkProgram(debugName))
 		return;
 
 	if (debugName)
@@ -180,8 +183,28 @@ s32 COpenGL3MaterialRenderer::getRenderCapability() const
 	return 0;
 }
 
-bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shader)
+bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shader, const c8 *debugName)
 {
+#ifdef _IRR_PS3_PLATFORM_
+	const char *version = shader;
+	while (*version && !(version[0] == '#' && version[1] == 'v' && version[2] == 'e' &&
+			version[3] == 'r' && version[4] == 's' && version[5] == 'i' &&
+			version[6] == 'o' && version[7] == 'n'))
+		++version;
+	char versionLine[64] = "no #version directive";
+	if (*version) {
+		size_t i = 0;
+		while (version[i] && version[i] != '\n' && version[i] != '\r' && i < sizeof(versionLine) - 1) {
+			versionLine[i] = version[i];
+			++i;
+		}
+		versionLine[i] = '\0';
+	}
+	char message[192];
+	std::snprintf(message, sizeof(message), "PS3 GLSL compile: %s type=0x%x %s",
+			debugName ? debugName : "(unnamed)", static_cast<unsigned int>(shaderType), versionLine);
+	os::Printer::log(message, ELL_INFORMATION);
+#endif
 	if (Program) {
 		GLuint shaderHandle = GL.CreateShader(shaderType);
 		GL.ShaderSource(shaderHandle, 1, &shader, NULL);
@@ -192,7 +215,14 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 		GL.GetShaderiv(shaderHandle, GL_COMPILE_STATUS, &status);
 
 		if (status != GL_TRUE) {
+#ifdef _IRR_PS3_PLATFORM_
+			char failure[160];
+			std::snprintf(failure, sizeof(failure), "PS3 GLSL compile FAILED: %s type=0x%x",
+					debugName ? debugName : "(unnamed)", static_cast<unsigned int>(shaderType));
+			os::Printer::log(failure, ELL_ERROR);
+#else
 			os::Printer::log("GLSL shader failed to compile", ELL_ERROR);
+#endif
 
 			GLint maxLength = 0;
 			GLint length;
@@ -216,7 +246,7 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 	return true;
 }
 
-bool COpenGL3MaterialRenderer::linkProgram()
+bool COpenGL3MaterialRenderer::linkProgram(const c8 *debugName)
 {
 	if (Program) {
 		GL.LinkProgram(Program);
@@ -226,7 +256,14 @@ bool COpenGL3MaterialRenderer::linkProgram()
 		GL.GetProgramiv(Program, GL_LINK_STATUS, &status);
 
 		if (!status) {
+#ifdef _IRR_PS3_PLATFORM_
+			char failure[160];
+			std::snprintf(failure, sizeof(failure), "PS3 GLSL link FAILED: %s",
+					debugName ? debugName : "(unnamed)");
+			os::Printer::log(failure, ELL_ERROR);
+#else
 			os::Printer::log("GLSL shader program failed to link", ELL_ERROR);
+#endif
 
 			GLint maxLength = 0;
 			GLsizei length;

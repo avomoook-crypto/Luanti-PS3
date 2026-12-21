@@ -5,6 +5,9 @@
 // For conditions of distribution and use, see copyright notice in Irrlicht.h
 
 #include <cassert>
+#ifdef _IRR_PS3_PLATFORM_
+#include <cstdio>
+#endif
 
 #include "Driver.h"
 #include "CNullDriver.h"
@@ -593,10 +596,44 @@ bool COpenGL3DriverBase::endScene()
 {
 	CNullDriver::endScene();
 
+#ifdef _IRR_PS3_PLATFORM_
+	// Temporary presentation test: overwrite the rendered frame with solid red
+	// for the first 60 frames. If red reaches the TV, EGL/RSX presentation works
+	// and the remaining black-screen issue is in normal rendering.
+	static unsigned int ps3PresentationTestFrames = 0;
+	if (ps3PresentationTestFrames < 60) {
+		GL.ClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+		GL.Clear(GL_COLOR_BUFFER_BIT);
+		if (ps3PresentationTestFrames == 0)
+			IRR_PS3_DRIVER_MARK("PRESENT_TEST red clear active for first 60 frames");
+	}
+	if (ps3PresentationTestFrames == 0) {
+		const GLenum glError = GL.GetError();
+		char message[96];
+		std::snprintf(message, sizeof(message), "PRESENT_TEST first-frame glGetError=0x%04x",
+				static_cast<unsigned int>(glError));
+		IRR_PS3_DRIVER_MARK(message);
+	}
+#endif
+
 	GL.Flush();
 
-	if (ContextManager)
-		return ContextManager->swapBuffers();
+	if (ContextManager) {
+#ifdef _IRR_PS3_PLATFORM_
+		if (ps3PresentationTestFrames < 2)
+			IRR_PS3_DRIVER_MARK(ps3PresentationTestFrames == 0 ?
+					"PRESENT_TEST before first context swap" : "PRESENT_TEST before second context swap");
+#endif
+		const bool swapped = ContextManager->swapBuffers();
+#ifdef _IRR_PS3_PLATFORM_
+		if (ps3PresentationTestFrames < 2)
+			IRR_PS3_DRIVER_MARK(swapped ? "PRESENT_TEST context swap returned true" :
+					"PRESENT_TEST context swap returned false");
+		if (ps3PresentationTestFrames < 60)
+			++ps3PresentationTestFrames;
+#endif
+		return swapped;
+	}
 
 	return false;
 }

@@ -864,6 +864,18 @@ void ShaderSource::generateShader(ShaderInfo &shaderinfo)
 	cb->setExtraSetter(shaderinfo.setter_cb.get());
 
 	infostream << "Compiling shaders for " << log_name << std::endl;
+#ifdef _IRR_PS3_PLATFORM_
+	auto submittedVersion = [](const std::string &source) {
+		const size_t start = source.find("#version");
+		if (start == std::string::npos)
+			return std::string("(no #version directive)");
+		const size_t end = source.find_first_of("\r\n", start);
+		return source.substr(start, end == std::string::npos ? std::string::npos : end - start);
+	};
+	infostream << "PS3 GLSL submitted [" << log_name << "] vertex="
+			<< submittedVersion(vertex_shader) << " fragment="
+			<< submittedVersion(fragment_shader) << std::endl;
+#endif
 	s32 shadermat = gpu->addHighLevelShaderMaterial(
 		vertex_shader.c_str(), fragment_shader.c_str(), geometry_shader_ptr,
 		log_name.c_str(), scene::EPT_TRIANGLES, scene::EPT_TRIANGLES, 0,

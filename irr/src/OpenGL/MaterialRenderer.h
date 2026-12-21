@@ -69,8 +69,8 @@ protected:
 		const c8 *pixelShaderProgram, const c8 *debugName = nullptr,
 		bool addMaterial = true);
 
-	bool createShader(GLenum shaderType, const char *shader);
-	bool linkProgram();
+	bool createShader(GLenum shaderType, const char *shader, const c8 *debugName);
+	bool linkProgram(const c8 *debugName);
 
 	COpenGL3DriverBase *Driver;
 	IShaderConstantSetCallBack *CallBack;

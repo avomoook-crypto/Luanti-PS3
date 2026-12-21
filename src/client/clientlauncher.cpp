@@ -152,6 +152,7 @@ bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args
 		PS3_BOOT_MARK("18 before FontEngine");
 		g_fontengine = new FontEngine(guienv);
 		PS3_BOOT_MARK("19 FontEngine created");
+		PS3_BOOT_MARK("20 before createShaderSource");
 	} catch (BaseException &e) {
 		errorstream << e.what() << std::endl;
 		RenderingEngine::showErrorMessageBox(e.what());
@@ -164,23 +165,32 @@ bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args
 	std::unique_ptr<IWritableShaderSource> ssrc;
 	try {
 		ssrc.reset(createShaderSource());
+		PS3_BOOT_MARK("21 createShaderSource complete");
 		ssrc->addShaderUniformSetterFactory(std::make_unique<FogShaderUniformSetterFactory>());
 
+		PS3_BOOT_MARK("22 before menu scene manager creation");
 		g_menucloudsmgr = m_rendering_engine->get_scene_manager()->createNewSceneManager();
+		PS3_BOOT_MARK("23 menu scene manager created");
 
 		auto tm = mt_localtime();
 		u32 seed = (tm.tm_year << 16) | tm.tm_yday; // unique clouds every day
+		PS3_BOOT_MARK("24 before Clouds constructor; cloud_shader requested inside");
 		g_menuclouds = new Clouds(g_menucloudsmgr, ssrc.get(), -1, seed);
+		PS3_BOOT_MARK("25 Clouds constructor completed");
 	} catch (BaseException &e) {
 		errorstream << e.what() << std::endl;
 		RenderingEngine::showErrorMessageBox(e.what());
 		return false;
 	}
+	PS3_BOOT_MARK("26 before initial clouds update");
 	g_menuclouds->setHeight(100.0f);
 	g_menuclouds->update(v3f(0, 0, 0), m_rendering_engine->m_menu_clouds_color);
+	PS3_BOOT_MARK("27 initial clouds update completed");
 	scene::ICameraSceneNode* camera;
+	PS3_BOOT_MARK("28 before menu camera creation");
 	camera = g_menucloudsmgr->addCameraSceneNode(NULL, v3f(0, 0, 0), v3f(0, 60, 100));
 	camera->setFarValue(10000);
+	PS3_BOOT_MARK("29 menu camera created");
 
 	/*
 		GUI stuff
@@ -199,9 +209,12 @@ bool ClientLauncher::run(const GameParams &game_params, const Settings &cmd_args
 	*/
 	bool retval         = true;
 	volatile auto *kill = porting::signal_handler_killstatus();
+	PS3_BOOT_MARK("30 before first menu loop condition");
 
 	while (m_rendering_engine->run() && !*kill &&
 		!g_gamecallback->shutdown_requested) {
+		if (first_loop)
+			PS3_BOOT_MARK("31 first menu loop entered");
 		// Set the window caption
 		auto driver_name = m_rendering_engine->getVideoDriver()->getName();
 		std::string caption = std::string(PROJECT_NAME_C) +
@@ -574,7 +587,9 @@ void ClientLauncher::main_menu(MainMenuData *menudata)
 	}
 
 	/* show main menu */
+	PS3_BOOT_MARK("32 before GUIEngine main menu construction");
 	GUIEngine mymenu(guiroot, m_rendering_engine, &g_menumgr, menudata, *kill);
+	PS3_BOOT_MARK("33 GUIEngine main menu constructed");
 
 	/* leave scene manager in a clean state */
 	m_rendering_engine->get_scene_manager()->clear();

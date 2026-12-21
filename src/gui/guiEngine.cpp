@@ -36,6 +36,13 @@
 #include <algorithm>
 #include <csignal>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_GUI_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_GUI_MARK(message) ((void)0)
+#endif
+
 
 /******************************************************************************/
 void TextDestGuiEngine::gotText(const StringMap &fields)
@@ -122,20 +129,27 @@ GUIEngine::GUIEngine(gui::IGUIElement *parent,
 	m_data(data),
 	m_kill(kill)
 {
+	PS3_GUI_MARK("GUI-0 constructor entered");
+	PS3_GUI_MARK("GUI-1 before clearMediaFonts");
 	// Go back to our mainmenu fonts
 	// Delayed until mainmenu initialization because of #15883
 	g_fontengine->clearMediaFonts();
+	PS3_GUI_MARK("GUI-2 clearMediaFonts completed");
 
 	// initialize texture pointers
 	for (image_definition &texture : m_textures) {
 		texture.texture = NULL;
 	}
+	PS3_GUI_MARK("GUI-3 texture pointers initialized");
 	// is deleted by guiformspec!
 	auto buttonhandler = std::make_unique<TextDestGuiEngine>(this);
 	m_buttonhandler = buttonhandler.get();
+	PS3_GUI_MARK("GUI-4 button handler created");
 
 	// create texture source
+	PS3_GUI_MARK("GUI-5 before MenuTextureSource");
 	m_texture_source = std::make_unique<MenuTextureSource>(rendering_engine->get_video_driver());
+	PS3_GUI_MARK("GUI-6 MenuTextureSource created");
 
 	// create soundmanager
 #if USE_SOUND
@@ -146,22 +160,29 @@ GUIEngine::GUIEngine(gui::IGUIElement *parent,
 #endif
 	if (!m_sound_manager)
 		m_sound_manager = std::make_unique<DummySoundManager>();
+	PS3_GUI_MARK("GUI-7 sound manager ready");
 
 	// create topleft header
 	m_toplefttext = L"";
 
+	PS3_GUI_MARK("GUI-8 before top-left text metrics");
 	core::rect<s32> rect(0, 0, g_fontengine->getTextWidth(m_toplefttext.c_str()),
 		g_fontengine->getTextHeight());
 	rect += v2s32(4, 0);
+	PS3_GUI_MARK("GUI-9 top-left text metrics ready");
 
+	PS3_GUI_MARK("GUI-10 before StaticText::add");
 	m_irr_toplefttext = gui::StaticText::add(rendering_engine->get_gui_env(),
 			m_toplefttext, rect, false, true, 0, -1);
+	PS3_GUI_MARK("GUI-11 StaticText created");
 
 	// create formspecsource
+	PS3_GUI_MARK("GUI-12 before FormspecFormSource");
 	auto formspecgui = std::make_unique<FormspecFormSource>("");
 	m_formspecgui = formspecgui.get();
 
 	/* Create menu */
+	PS3_GUI_MARK("GUI-13 before GUIFormSpecMenu");
 	m_menu = make_irr<GUIFormSpecMenu>(
 			m_parent,
 			-1,
@@ -175,15 +196,20 @@ GUIEngine::GUIEngine(gui::IGUIElement *parent,
 			"",
 			false);
 
+	PS3_GUI_MARK("GUI-14 GUIFormSpecMenu created");
 	m_menu->defaultAllowClose(false);
 	m_menu->lockSize(true,v2u32(800,600));
+	PS3_GUI_MARK("GUI-15 menu configured");
 
 	// Status message for main menu notifications
+	PS3_GUI_MARK("GUI-16 before StatusTextHelper");
 	m_status_text = std::make_unique<StatusTextHelper>(
 		rendering_engine->get_gui_env(), m_parent);
 	m_status_text->setMainMenuStyle();
+	PS3_GUI_MARK("GUI-17 StatusTextHelper ready");
 
 	g_settings->registerChangedCallback("fullscreen", fullscreenChangedCallback, this);
+	PS3_GUI_MARK("GUI-18 fullscreen callback registered");
 
 	const auto &report_fatal_error = [&] () {
 		// Throwing an exception from here would make cleanup messy since
@@ -198,7 +224,9 @@ GUIEngine::GUIEngine(gui::IGUIElement *parent,
 	// Initialize scripting
 	infostream << "GUIEngine: Initializing Lua" << std::endl;
 	try {
+		PS3_GUI_MARK("GUI-19 before MainMenuScripting");
 		m_script = std::make_unique<MainMenuScripting>(this);
+		PS3_GUI_MARK("GUI-20 MainMenuScripting created");
 	} catch (ModError &e) {
 		errorstream << e.what() << std::endl;
 		report_fatal_error();
@@ -206,15 +234,20 @@ GUIEngine::GUIEngine(gui::IGUIElement *parent,
 	}
 
 	try {
+		PS3_GUI_MARK("GUI-21 before setMainMenuData");
 		m_script->setMainMenuData(&m_data->script_data);
+		PS3_GUI_MARK("GUI-22 main menu data set");
 		m_data->script_data.message.clear();
 
+		PS3_GUI_MARK("GUI-23 before loadMainMenuScript");
 		if (!loadMainMenuScript()) {
 			report_fatal_error();
 			return;
 		}
 
+		PS3_GUI_MARK("GUI-24 before GUIEngine run");
 		run();
+		PS3_GUI_MARK("GUI-25 GUIEngine run returned");
 	} catch (ModError &e) {
 		errorstream << "Main menu error: " << e.what() << std::endl;
 		m_data->script_data.message = e.what();

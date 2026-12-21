@@ -137,33 +137,52 @@ static FileLogOutput file_log_output;
 static OptionList allowed_options;
 
 #if defined(__PS3__)
-// PS3-only startup diagnostics; markers are appended to USRDIR/boot.log.
-void ps3_boot_log_start()
+// PS3-only startup diagnostics. Write to the app USRDIR, HDD temp, and
+// current working directory so a bad assumption about the launch path cannot
+// silently hide the earliest startup marker.
+static const char *const ps3_boot_log_paths[] = {
+	"/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
+	"/dev_hdd0/tmp/luanti-boot.log",
+	"boot.log",
+};
+
+static void ps3_boot_write(const char *message, int flags)
 {
-	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
-		O_WRONLY | O_CREAT | O_TRUNC, 0666);
-	if (fd < 0)
-		return;
-	const char *message = "BUILD " LUANTI_PS3_BUILD_ID "\n";
 	size_t len = 0;
 	while (message[len] != '\0')
 		++len;
-	(void)::write(fd, message, len);
-	(void)::close(fd);
+	for (const char *path : ps3_boot_log_paths) {
+		const int fd = ::open(path, O_WRONLY | O_CREAT | flags, 0666);
+		if (fd < 0)
+			continue;
+		(void)::write(fd, message, len);
+		(void)::write(fd, "\n", 1);
+		(void)::close(fd);
+	}
+}
+
+void ps3_boot_log_start()
+{
+	// Truncate every candidate location before writing this build's identity.
+	for (const char *path : ps3_boot_log_paths) {
+		const int fd = ::open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+		if (fd >= 0)
+			(void)::close(fd);
+	}
+	ps3_boot_write("BUILD " LUANTI_PS3_BUILD_ID, O_APPEND);
 }
 
 void ps3_boot_mark(const char *message)
 {
-	const int fd = ::open("/dev_hdd0/game/LUAN00001/USRDIR/boot.log",
-		O_WRONLY | O_CREAT | O_APPEND, 0666);
-	if (fd < 0)
-		return;
-	size_t len = 0;
-	while (message[len] != '\0')
-		++len;
-	(void)::write(fd, message, len);
-	(void)::write(fd, "\n", 1);
-	(void)::close(fd);
+	ps3_boot_write(message, O_APPEND);
+}
+
+// This runs before main(). If the file contains C0 but not M0, startup failed
+// between C++ runtime initialization and entry to main().
+__attribute__((constructor(101))) static void ps3_boot_early_entry()
+{
+	ps3_boot_log_start();
+	ps3_boot_mark("C0 early constructor reached before main");
 }
 #endif
 
@@ -183,8 +202,8 @@ int main(int argc, char *argv[])
 {
 	int retval;
 #if defined(__PS3__)
+	ps3_boot_mark("M0 main entered");
 	// Initialize RSX/GCM and its heap before querying the active GameOS video mode.
-	ps3_boot_log_start();
 	ps3_boot_mark("V0 before RSXGL PS3 bootstrap");
 	const int ps3_video_prepare_rc = rsxglPreparePS3Video();
 	char ps3_video_log[96];

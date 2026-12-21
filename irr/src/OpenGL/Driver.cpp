@@ -600,6 +600,7 @@ bool COpenGL3DriverBase::endScene()
 	// Temporary presentation test: overwrite the rendered frame with solid red
 	// for the first 60 frames. If red reaches the TV, EGL/RSX presentation works
 	// and the remaining black-screen issue is in normal rendering.
+	// Remove this temporary override after the PS3 presentation test.
 	static unsigned int ps3PresentationTestFrames = 0;
 	if (ps3PresentationTestFrames < 60) {
 		GL.ClearColor(1.0f, 0.0f, 0.0f, 1.0f);

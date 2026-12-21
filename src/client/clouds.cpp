@@ -13,6 +13,13 @@
 #include "settings.h"
 #include <cmath>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_CLOUD_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_CLOUD_MARK(message) ((void)0)
+#endif
+
 class Clouds;
 scene::ISceneManager *g_menucloudsmgr = nullptr;
 Clouds *g_menuclouds = nullptr;
@@ -32,14 +39,19 @@ Clouds::Clouds(scene::ISceneManager* mgr, IShaderSource *ssrc,
 	scene::ISceneNode(mgr->getRootSceneNode(), mgr, id),
 	m_seed(seed)
 {
+	PS3_CLOUD_MARK("CLOUDS-0 constructor entered");
 	assert(ssrc);
 
 	m_material.BackfaceCulling = true;
 	m_material.FogEnable = true;
 	m_material.AntiAliasing = video::EAAM_SIMPLE;
 	{
+		PS3_CLOUD_MARK("CLOUDS-1 before getShaderRaw cloud_shader");
 		auto sid = ssrc->getShaderRaw("cloud_shader", true);
+		PS3_CLOUD_MARK("CLOUDS-2 getShaderRaw cloud_shader returned");
+		PS3_CLOUD_MARK("CLOUDS-3 before getShaderInfo cloud_shader");
 		m_material.MaterialType = ssrc->getShaderInfo(sid).material;
+		PS3_CLOUD_MARK("CLOUDS-4 getShaderInfo cloud_shader returned");
 	}
 
 	m_params = SkyboxDefaults::getCloudDefaults();
@@ -50,7 +62,9 @@ Clouds::Clouds(scene::ISceneManager* mgr, IShaderSource *ssrc,
 	g_settings->registerChangedCallback("soft_clouds",
 		&cloud_3d_setting_changed, this);
 
+	PS3_CLOUD_MARK("CLOUDS-5 before updateBox");
 	updateBox();
+	PS3_CLOUD_MARK("CLOUDS-6 updateBox completed");
 
 	// Neither EAC_BOX (the default) nor EAC_FRUSTUM_BOX will correctly cull
 	// the clouds.
@@ -61,6 +75,7 @@ Clouds::Clouds(scene::ISceneManager* mgr, IShaderSource *ssrc,
 
 	m_meshbuffer.reset(new scene::SMeshBuffer());
 	m_meshbuffer->setHardwareMappingHint(scene::EHM_DYNAMIC);
+	PS3_CLOUD_MARK("CLOUDS-7 constructor completed");
 }
 
 Clouds::~Clouds()

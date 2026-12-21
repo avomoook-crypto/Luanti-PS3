@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import re
 import sys
 
 path = Path(sys.argv[1] if len(sys.argv) > 1 else "src/library/egl.c")
@@ -282,6 +283,57 @@ eglInitialize(EGLDisplay dpy,EGLint * major,EGLint * minor)
   RSXEGL_NOERROR(EGL_TRUE);
 }
 """ + source[init_end:]
+
+# RSXGL's function table is grouped by API family, not sorted by name.
+# eglGetProcAddress() currently feeds that unsorted table to bsearch(), whose
+# result is undefined unless the table is strcmp-sorted. This can return a
+# different GL function (or NULL) for valid names such as glGetString.
+map_start = source.index("static const egl_function egl_function_map[]")
+map_end = source.index("\n};", map_start)
+map_block = source[map_start:map_end]
+map_names = re.findall(r"PROC\\(([^)]+)\\)", map_block)
+if not map_names:
+    raise SystemExit("Could not inspect RSXGL EGL procedure map")
+for required_proc in ("glGetString", "glGetIntegerv"):
+    if map_names.count(required_proc) != 1:
+        raise SystemExit("Expected exactly one " + required_proc + " entry in RSXGL EGL map")
+
+map_is_sorted = all(map_names[i - 1] <= map_names[i] for i in range(1, len(map_names)))
+lookup_signature = (
+    "EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY\\n"
+    "eglGetProcAddress(const char *procname)"
+)
+lookup_start = source.index(lookup_signature)
+lookup_end = source.index("\\n}", lookup_start) + 2
+lookup_body = source[lookup_start:lookup_end]
+if "bsearch(&search" in lookup_body:
+    fixed_lookup = """EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY
+eglGetProcAddress(const char *procname)
+{
+    size_t i;
+
+    if (procname == NULL)
+        return NULL;
+
+    // The map is not guaranteed to be sorted; use an exact linear lookup.
+    for (i = 0; i < NUM_PROCS; ++i) {
+        if (strcmp(procname, egl_function_map[i].name) == 0)
+            return egl_function_map[i].function;
+    }
+    return NULL;
+}"""
+    source = source[:lookup_start] + fixed_lookup + source[lookup_end:]
+elif "strcmp(procname, egl_function_map[i].name)" not in lookup_body:
+    raise SystemExit("RSXGL eglGetProcAddress has an unrecognized lookup implementation")
+
+if "bsearch(&search" in source[lookup_start:lookup_start + len(fixed_lookup) if "fixed_lookup" in locals() else lookup_end]:
+    raise SystemExit("RSXGL eglGetProcAddress still uses bsearch")
+if "strcmp(procname, egl_function_map[i].name)" not in source:
+    raise SystemExit("RSXGL exact procedure lookup was not installed")
+print(
+    "RSXGL EGL lookup fixed: %d entries, source map %s; exact linear lookup enabled"
+    % (len(map_names), "sorted" if map_is_sorted else "UNSORTED")
+)
 
 if "ps3_get_cached_video_info" in source:
     raise SystemExit("Legacy cached-video callback remains in RSXGL")

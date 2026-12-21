@@ -22,6 +22,14 @@
 #include <algorithm>
 #include <iostream>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_SECURITY_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_SECURITY_MARK(message) ((void)0)
+#endif
+
+
 
 #define SECURE_API(lib, name) \
 	lua_pushcfunction(L, sl_##lib##_##name); \
@@ -699,8 +707,10 @@ bool ScriptApiSecurity::safeLoadString(lua_State *L, std::string_view code, cons
 		lua_pushliteral(L, "Bytecode prohibited when mod security is enabled.");
 		return false;
 	}
+	PS3_SECURITY_MARK("SEC-LOAD-05 before luaL_loadbuffer");
 	if (luaL_loadbuffer(L, code.data(), code.size(), chunk_name))
 		return false;
+	PS3_SECURITY_MARK("SEC-LOAD-06 after luaL_loadbuffer");
 	return true;
 }
 
@@ -731,12 +741,17 @@ bool ScriptApiSecurity::safeLoadFile(lua_State *L, const char *path, const char 
 
 	// Read the file
 	std::string code;
+	PS3_SECURITY_MARK("SEC-LOAD-01 before fs::ReadFile");
 	if (!fs::ReadFile(path, code)) {
 		lua_pushfstring(L, "%s: %s", path, "Failed reading file.");
 		return false;
 	}
+	PS3_SECURITY_MARK("SEC-LOAD-02 after fs::ReadFile");
+	infostream << "PS3 secure loader: read " << code.size()
+			<< " bytes from " << path << std::endl;
 
 	// Check sha256 if it's a builtin file
+	PS3_SECURITY_MARK("SEC-LOAD-03 before builtin SHA256 check");
 	do {
 		auto path_local = fs::MakePathRelativeTo(path, ScriptApiBase::getBuiltinLuaPath());
 		if (path_local.empty())
@@ -757,6 +772,7 @@ bool ScriptApiSecurity::safeLoadFile(lua_State *L, const char *path, const char 
 					<< std::endl;
 		}
 	} while (false);
+	PS3_SECURITY_MARK("SEC-LOAD-04 after builtin SHA256 check");
 
 	return safeLoadFileContent(L, code, chunk_name.c_str());
 }

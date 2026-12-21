@@ -285,8 +285,18 @@ bool COpenGL3DriverBase::isVersionAtLeast(int major, int minor) const noexcept
 bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenSize, bool stencilBuffer)
 {
 	try {
+#ifdef _IRR_PS3_PLATFORM_
+		IRR_PS3_DRIVER_MARK("F1 before initVersion");
+#endif
 		initVersion();
+#ifdef _IRR_PS3_PLATFORM_
+		IRR_PS3_DRIVER_MARK("F2 after initVersion");
+		IRR_PS3_DRIVER_MARK("F3 before initFeatures");
+#endif
 		initFeatures();
+#ifdef _IRR_PS3_PLATFORM_
+		IRR_PS3_DRIVER_MARK("F4 after initFeatures");
+#endif
 	} catch (std::runtime_error &e) {
 		os::Printer::log(e.what(), ELL_ERROR);
 		return false;

@@ -478,8 +478,45 @@ void COpenGL3DriverBase::createMaterialRenderers()
 	COpenGL3MaterialSolidCB *TransparentVertexAlphaCB = new COpenGL3MaterialSolidCB();
 	COpenGL3MaterialOneTextureBlendCB *OneTextureBlendCB = new COpenGL3MaterialOneTextureBlendCB();
 
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL exposes desktop OpenGL 3.1 core, while Irrlicht's built-in
+	// materials are stored as GLSL ES 1.00. Route every built-in shader
+	// through loadShaderData(), which performs the PS3 ES 1.00 -> GLSL 1.30
+	// conversion. The previous file-based calls passed the ES source
+	// straight to the desktop GLSL compiler and left the core materials
+	// unusable on PS3.
+	auto addPS3BuiltinMaterial = [this](
+			const char *fragmentFile, const char *debugName,
+			IShaderConstantSetCallBack *callback, E_MATERIAL_TYPE baseMaterial) {
+		c8 *vertexSource = nullptr;
+		c8 *fragmentSource = nullptr;
+		loadShaderData(io::path("Solid.vsh"), io::path(fragmentFile),
+				&vertexSource, &fragmentSource);
+		if (vertexSource && fragmentSource) {
+			addHighLevelShaderMaterial(vertexSource, fragmentSource, nullptr,
+					debugName, scene::EPT_TRIANGLES, scene::EPT_TRIANGLE_STRIP,
+					0, callback, baseMaterial, 0);
+		} else {
+			os::Printer::log("PS3: could not load translated built-in shader",
+					debugName, ELL_ERROR);
+		}
+		delete[] vertexSource;
+		delete[] fragmentSource;
+	};
+
+	// Keep this order aligned with E_MATERIAL_TYPE.
+	addPS3BuiltinMaterial("Solid.fsh", "Solid", SolidCB, EMT_SOLID);
+	addPS3BuiltinMaterial("TransparentAlphaChannel.fsh", "TransparentAlphaChannel",
+			TransparentAlphaChannelCB, EMT_TRANSPARENT_ALPHA_CHANNEL);
+	addPS3BuiltinMaterial("TransparentAlphaChannelRef.fsh", "TransparentAlphaChannelRef",
+			TransparentAlphaChannelRefCB, EMT_SOLID);
+	addPS3BuiltinMaterial("TransparentVertexAlpha.fsh", "TransparentVertexAlpha",
+			TransparentVertexAlphaCB, EMT_TRANSPARENT_ALPHA_CHANNEL);
+	addPS3BuiltinMaterial("OneTextureBlend.fsh", "OneTextureBlend",
+			OneTextureBlendCB, EMT_ONETEXTURE_BLEND);
+#else
 	// Create built-in materials.
-	// The addition order must be the same as in the E_MATERIAL_TYPE enumeration. Thus the
+	// The addition order must be the same as in the E_MATERIAL_TYPE enumeration.
 
 	const core::stringc VertexShader = OGLES2ShaderPath + "Solid.vsh";
 
@@ -507,6 +544,7 @@ void COpenGL3DriverBase::createMaterialRenderers()
 	FragmentShader = OGLES2ShaderPath + "OneTextureBlend.fsh";
 	addHighLevelShaderMaterialFromFiles(VertexShader, FragmentShader, "", "OneTextureBlend",
 			scene::EPT_TRIANGLES, scene::EPT_TRIANGLE_STRIP, 0, OneTextureBlendCB, EMT_ONETEXTURE_BLEND, 0);
+#endif
 
 	// Drop callbacks.
 

@@ -21,6 +21,14 @@ extern "C" {
 #include "common/c_packer.h"
 #include "lua_api/l_base.h"
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_ASYNC_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_ASYNC_MARK(message) ((void)0)
+#endif
+
+
 // if a job is waiting for this duration, an additional thread will be spawned
 static constexpr int AUTOSCALE_DELAY_MS = 1000;
 // if jobs are waiting for this duration, a warning is printed
@@ -94,7 +102,9 @@ void AsyncEngine::addWorkerThread()
 	AsyncWorkerThread *toAdd = new AsyncWorkerThread(this,
 		std::string("AsyncWorker-") + std::to_string(workerThreads.size()));
 	workerThreads.push_back(toAdd);
+	PS3_ASYNC_MARK("ASY-START-01 before Thread::start");
 	toAdd->start();
+	PS3_ASYNC_MARK("ASY-START-02 after Thread::start");
 }
 
 /******************************************************************************/
@@ -252,9 +262,13 @@ void AsyncEngine::stepStuckWarning()
 /******************************************************************************/
 bool AsyncEngine::prepareEnvironment(lua_State* L, int top)
 {
+	PS3_ASYNC_MARK("ASY-ENV-01 before state initializers");
 	for (const auto &init : stateInitializers) {
+		PS3_ASYNC_MARK("ASY-ENV-02 before state initializer");
 		init(L, top);
+		PS3_ASYNC_MARK("ASY-ENV-03 state initializer completed");
 	}
+	PS3_ASYNC_MARK("ASY-ENV-04 before builtin init.lua");
 
 	lua_pushstring(L, initType);
 	lua_setglobal(L, "INIT");
@@ -264,6 +278,7 @@ bool AsyncEngine::prepareEnvironment(lua_State* L, int top)
 		script->loadMod(ScriptApiBase::getBuiltinLuaPath() + DIR_DELIM "init.lua",
 			BUILTIN_MOD_NAME);
 		script->checkSetByBuiltin();
+		PS3_ASYNC_MARK("ASY-ENV-05 builtin init.lua completed");
 	} catch (const ModError &e) {
 		errorstream << "Execution of async base environment failed: "
 			<< e.what() << std::endl;
@@ -271,7 +286,10 @@ bool AsyncEngine::prepareEnvironment(lua_State* L, int top)
 		return false;
 	}
 
-	return parent->onAsyncEnvSetup(script);
+	PS3_ASYNC_MARK("ASY-ENV-06 before onAsyncEnvSetup");
+	bool setup_ok = parent->onAsyncEnvSetup(script);
+	PS3_ASYNC_MARK("ASY-ENV-07 after onAsyncEnvSetup");
+	return setup_ok;
 }
 
 AsyncWorkerThread::AsyncWorkerThread(AsyncEngine* jobDispatcher,
@@ -282,12 +300,16 @@ AsyncWorkerThread::AsyncWorkerThread(AsyncEngine* jobDispatcher,
 {
 	lua_State *L = getStack();
 
+	PS3_ASYNC_MARK("ASY-WORKER-01 constructor body entered");
 	// Inherit gamedef from parent
 	if (jobDispatcher->parent->getGameDef())
 		setGameDef(jobDispatcher->parent->getGameDef());
 
-	if (jobDispatcher->enableSecurity)
+	if (jobDispatcher->enableSecurity) {
+		PS3_ASYNC_MARK("ASY-WORKER-02 before initializeSecurity");
 		initializeSecurity();
+		PS3_ASYNC_MARK("ASY-WORKER-03 after initializeSecurity");
+	}
 	else
 		infostream << "AsyncWorkerThread: mod security is disabled!" << std::endl;
 
@@ -295,10 +317,12 @@ AsyncWorkerThread::AsyncWorkerThread(AsyncEngine* jobDispatcher,
 	lua_getglobal(L, "core");
 	int top = lua_gettop(L);
 
+	PS3_ASYNC_MARK("ASY-WORKER-04 before prepareEnvironment");
 	if (!jobDispatcher->prepareEnvironment(L, top)) {
 		// can't throw from here so we're stuck with this
 		isErrored = true;
 	}
+	PS3_ASYNC_MARK("ASY-WORKER-05 after prepareEnvironment");
 	lua_pop(L, 1);
 }
 

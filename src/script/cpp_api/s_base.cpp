@@ -291,7 +291,9 @@ std::string ScriptApiBase::getCurrentModNameInsecure(lua_State *L)
 void ScriptApiBase::loadMod(const std::string &script_path,
 		const std::string &mod_name)
 {
+	PS3_BASE_MARK("SCRIPT-LOAD-00A before ModNameStorer");
 	ModNameStorer mod_name_storer(getStack(), mod_name);
+	PS3_BASE_MARK("SCRIPT-LOAD-00B after ModNameStorer");
 
 	loadScript(script_path);
 }

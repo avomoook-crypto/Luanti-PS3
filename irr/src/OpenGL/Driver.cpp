@@ -369,11 +369,9 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 #endif
 
 #ifdef _IRR_PS3_PLATFORM_
-	IRR_PS3_DRIVER_MARK("F4L before GL.ClearDepth");
-	// The PS3 backend creates a desktop OpenGL 3.1 core context. glClearDepthf
-	// is an OpenGL ES / optional desktop compatibility entry point, not part
-	// of the required desktop 3.1 API. Use the core desktop function instead.
-	GL.ClearDepth(1.0);
+	IRR_PS3_DRIVER_MARK("F4L before GL.ClearDepthf");
+	// RSXGL exports glClearDepthf (not glClearDepth) through eglGetProcAddress.
+	GL.ClearDepthf(1.0f);
 #else
 	GL.ClearDepthf(1.0f);
 #endif
@@ -2002,8 +2000,8 @@ void COpenGL3DriverBase::clearBuffers(u16 flag, SColor color, f32 depth, u8 sten
 	if (flag & ECBF_DEPTH) {
 		CacheHandler->setDepthMask(true);
 #ifdef _IRR_PS3_PLATFORM_
-		// Use the desktop OpenGL entry point on the PS3 RSXGL context.
-		GL.ClearDepth(depth);
+		// RSXGL exports glClearDepthf, not the desktop glClearDepth entry point.
+		GL.ClearDepthf(depth);
 #else
 		GL.ClearDepthf(depth);
 #endif

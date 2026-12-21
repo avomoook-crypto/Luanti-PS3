@@ -291,7 +291,7 @@ eglInitialize(EGLDisplay dpy,EGLint * major,EGLint * minor)
 map_start = source.index("static const egl_function egl_function_map[]")
 map_end = source.index("\n};", map_start)
 map_block = source[map_start:map_end]
-map_names = re.findall(r"PROC\\(([^)]+)\\)", map_block)
+map_names = re.findall(r"PROC\(([^)]+)\)", map_block)
 if not map_names:
     raise SystemExit("Could not inspect RSXGL EGL procedure map")
 for required_proc in ("glGetString", "glGetIntegerv"):
@@ -300,11 +300,11 @@ for required_proc in ("glGetString", "glGetIntegerv"):
 
 map_is_sorted = all(map_names[i - 1] <= map_names[i] for i in range(1, len(map_names)))
 lookup_signature = (
-    "EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY\\n"
+    "EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY\n"
     "eglGetProcAddress(const char *procname)"
 )
 lookup_start = source.index(lookup_signature)
-lookup_end = source.index("\\n}", lookup_start) + 2
+lookup_end = source.index("\n}", lookup_start) + 2
 lookup_body = source[lookup_start:lookup_end]
 if "bsearch(&search" in lookup_body:
     fixed_lookup = """EGLAPI __eglMustCastToProperFunctionPointerType EGLAPIENTRY

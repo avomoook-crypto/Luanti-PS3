@@ -350,7 +350,9 @@ bool DeleteSingleFileOrEmptyDirectory(const std::string &path, bool log_error)
 
 std::string TempPath()
 {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__PS3__)
+	// PS3 homebrew does not provide a reliable /dev/null or /tmp.
+	// Use Luanti's writable cache directory for temporary files instead.
 	return porting::path_cache;
 #else
 	const char *env_tmpdir = getenv("TMPDIR");

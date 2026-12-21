@@ -242,7 +242,8 @@ void COpenGL3DriverBase::initQuadsIndices(u32 max_vertex_count)
 {
 	u32 max_quad_count = max_vertex_count / 4;
 	u32 indices_size = 6 * max_quad_count;
-	if (indices_size == QuadIndexVBO.getSize() * sizeof(u16))
+	// indices_size is an element count; getSize() is already measured in bytes.
+	if (indices_size * sizeof(u16) == QuadIndexVBO.getSize())
 		return;
 	// initialize buffer contents
 	std::vector<u16> QuadsIndices;
@@ -309,7 +310,13 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 		os::Printer::log(e.what(), ELL_ERROR);
 		return false;
 	}
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4A before printTextureFormats");
+#endif
 	printTextureFormats();
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4B after printTextureFormats");
+#endif
 
 	if (EnableErrorTest) {
 		if (KHRDebugSupported) {
@@ -323,21 +330,46 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 		KHRDebugSupported = false;
 	}
 
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4C before initQuadsIndices");
+#endif
 	initQuadsIndices();
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4D after initQuadsIndices");
+	IRR_PS3_DRIVER_MARK("F4E before initMaxJointTransforms");
+#endif
 	initMaxJointTransforms();
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4F after initMaxJointTransforms");
+#endif
 
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4G before cache-handler reset");
+#endif
 	// reset cache handler
 	delete CacheHandler;
 	CacheHandler = new COpenGL3CacheHandler(this);
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4H after cache-handler reset");
+#endif
 
 	StencilBuffer = stencilBuffer;
 
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4I before GL.PixelStorei");
+#endif
 	GL.PixelStorei(GL_PACK_ALIGNMENT, 1);
-
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4J before initial setTransform loop");
+#endif
 	for (s32 i = 0; i < ETS_COUNT; ++i)
 		setTransform(static_cast<E_TRANSFORMATION_STATE>(i), core::IdentityMatrix);
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4K after initial setTransform loop");
+#endif
 
 #ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4L before GL.ClearDepth");
 	// The PS3 backend creates a desktop OpenGL 3.1 core context. glClearDepthf
 	// is an OpenGL ES / optional desktop compatibility entry point, not part
 	// of the required desktop 3.1 API. Use the core desktop function instead.
@@ -347,15 +379,30 @@ bool COpenGL3DriverBase::genericDriverInit(const core::dimension2d<u32> &screenS
 #endif
 
 	GL.FrontFace(GL_CW);
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4M after GL.FrontFace");
+	IRR_PS3_DRIVER_MARK("F4N before createMaterialRenderers");
+#endif
 
 	// create material renderers
 	createMaterialRenderers();
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4O after createMaterialRenderers");
+	IRR_PS3_DRIVER_MARK("F4P before setRenderStates3DMode");
+#endif
 
 	// set the renderstates
 	setRenderStates3DMode();
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4Q after setRenderStates3DMode");
+	IRR_PS3_DRIVER_MARK("F4R before setFog");
+#endif
 
 	// set fog mode
 	setFog(FogColor, FogType, FogStart, FogEnd, FogDensity, PixelFog, RangeFog);
+#ifdef _IRR_PS3_PLATFORM_
+	IRR_PS3_DRIVER_MARK("F4S after setFog");
+#endif
 
 	// We need to reset once more at the beginning of the first rendering.
 	// This fixes problems with intermediate changes to the material during texture load.

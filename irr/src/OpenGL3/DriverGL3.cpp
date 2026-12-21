@@ -9,6 +9,9 @@
 
 namespace video
 {
+#ifdef _IRR_PS3_PLATFORM_
+extern void ps3_boot_mark(const char *message);
+#endif
 
 E_DRIVER_TYPE COpenGL3Driver::getDriverType() const
 {
@@ -41,6 +44,9 @@ OpenGLVersion COpenGL3Driver::getVersionFromOpenGL() const
 void COpenGL3Driver::initFeatures()
 {
 #ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4P initFeatures entered");
+#endif
+#ifdef _IRR_PS3_PLATFORM_
 	if (Version.Spec != OpenGLSpec::Core || !isVersionAtLeast(3, 1)) {
 		throw std::runtime_error("PS3 RSXGL backend requires an OpenGL 3.1 core context");
 	}
@@ -52,7 +58,13 @@ void COpenGL3Driver::initFeatures()
 		throw std::runtime_error("OpenGL 3 driver requires OpenGL >= 3.2");
 	}
 #endif
+	#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4R before initExtensions");
+	#endif
 	initExtensions();
+	#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4S after initExtensions");
+	#endif
 
 	TextureFormats[ECF_A1R5G5B5] = {GL_RGB5_A1, GL_BGRA, GL_UNSIGNED_SHORT_1_5_5_5_REV}; // WARNING: may not be renderable
 	TextureFormats[ECF_R5G6B5] = {GL_RGB, GL_RGB, GL_UNSIGNED_SHORT_5_6_5};              // GL_RGB565 is an extension until 4.1
@@ -102,7 +114,9 @@ void COpenGL3Driver::initFeatures()
 #ifdef _IRR_PS3_PLATFORM_
 	Feature.TexStorage = false; // RSXGL does not expose glTexStorage*.
 	Feature.ColorAttachment = 1;
+	ps3_boot_mark("D4T before MAX_TEXTURE_IMAGE_UNITS");
 	const GLint rsxglTextureUnits = GetInteger(GL_MAX_TEXTURE_IMAGE_UNITS);
+	ps3_boot_mark("D4U after MAX_TEXTURE_IMAGE_UNITS");
 	Feature.MaxTextureUnits = rsxglTextureUnits > 0 && rsxglTextureUnits < MATERIAL_MAX_TEXTURES ?
 			rsxglTextureUnits : MATERIAL_MAX_TEXTURES;
 	Feature.MultipleRenderTarget = 1;
@@ -123,7 +137,9 @@ void COpenGL3Driver::initFeatures()
 	// MAX_TEXTURE_IMAGE_UNITS. Use those supported queries; avoid all others.
 	MaxAnisotropy = 1;
 	MaxIndices = 65535;
+	ps3_boot_mark("D4V before MAX_TEXTURE_SIZE");
 	MaxTextureSize = GetInteger(GL_MAX_TEXTURE_SIZE);
+	ps3_boot_mark("D4W after MAX_TEXTURE_SIZE");
 	if (MaxTextureSize <= 0)
 		MaxTextureSize = 4096;
 	MaxTextureLODBias = 0.0f;
@@ -145,13 +161,24 @@ void COpenGL3Driver::initFeatures()
 
 IVideoDriver *createOpenGL3Driver(const SIrrlichtCreationParameters &params, io::IFileSystem *io, IContextManager *contextManager)
 {
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4N before COpenGL3Driver allocation");
+#endif
 	os::Printer::log("Using COpenGL3Driver", ELL_INFORMATION);
 	COpenGL3Driver *driver = new COpenGL3Driver(params, io, contextManager);
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4O after COpenGL3Driver allocation");
+	ps3_boot_mark("D4X before genericDriverInit");
+#endif
 	// don't call in constructor, it uses virtual function calls of driver
 	if (!driver->genericDriverInit(params.WindowSize, params.Stencilbuffer)) {
 		delete driver;
 		driver = nullptr;
 	}
+
+#ifdef _IRR_PS3_PLATFORM_
+	ps3_boot_mark("D4Y after genericDriverInit");
+#endif
 	return driver;
 }
 

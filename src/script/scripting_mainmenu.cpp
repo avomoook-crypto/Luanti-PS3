@@ -21,16 +21,28 @@ extern "C" {
 
 #define MAINMENU_NUM_ASYNC_THREADS 2
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#define PS3_SCRIPT_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_SCRIPT_MARK(message) ((void)0)
+#endif
+
+
 
 MainMenuScripting::MainMenuScripting(GUIEngine* guiengine):
 		ScriptApiBase(ScriptingType::MainMenu),
 		ScriptApiAsync()
 {
+	PS3_SCRIPT_MARK("MMS-01 constructor body entered");
 	setGuiEngine(guiengine);
+	PS3_SCRIPT_MARK("MMS-02 GUI engine assigned");
 
 	SCRIPTAPI_PRECHECKHEADER
 
+	PS3_SCRIPT_MARK("MMS-03 before initializeSecurity");
 	initializeSecurity();
+	PS3_SCRIPT_MARK("MMS-04 after initializeSecurity");
 
 	lua_getglobal(L, "core");
 	int top = lua_gettop(L);
@@ -39,7 +51,9 @@ MainMenuScripting::MainMenuScripting(GUIEngine* guiengine):
 	lua_setglobal(L, "gamedata");
 
 	// Initialize our lua_api modules
+	PS3_SCRIPT_MARK("MMS-05 before initializeModApi");
 	initializeModApi(L, top);
+	PS3_SCRIPT_MARK("MMS-06 after initializeModApi");
 	lua_pop(L, 1);
 
 	// Push builtin initialization type
@@ -49,19 +63,33 @@ MainMenuScripting::MainMenuScripting(GUIEngine* guiengine):
 	infostream << "SCRIPTAPI: Initialized main menu modules" << std::endl;
 
 	// Initialize async environment
+	PS3_SCRIPT_MARK("MMS-07 before asyncEngine.initialize");
 	asyncEngine.initialize(MAINMENU_NUM_ASYNC_THREADS, "async", true);
+	PS3_SCRIPT_MARK("MMS-08 after asyncEngine.initialize");
 }
 
 void MainMenuScripting::initializeModApi(lua_State *L, int top)
 {
+	PS3_SCRIPT_MARK("MMS-API-01 before registerLuaClasses");
 	registerLuaClasses(L, top);
+	PS3_SCRIPT_MARK("MMS-API-02 after registerLuaClasses");
 
 	// Initialize mod API modules
+	PS3_SCRIPT_MARK("MMS-API-03 before ModApiMenuCommon::Initialize");
 	ModApiMenuCommon::Initialize(L, top);
+	PS3_SCRIPT_MARK("MMS-API-04 after ModApiMenuCommon::Initialize");
+	PS3_SCRIPT_MARK("MMS-API-04 before ModApiMainMenu::Initialize");
 	ModApiMainMenu::Initialize(L, top);
+	PS3_SCRIPT_MARK("MMS-API-05 after ModApiMainMenu::Initialize");
+	PS3_SCRIPT_MARK("MMS-API-05 before ModApiUtil::Initialize");
 	ModApiUtil::Initialize(L, top);
+	PS3_SCRIPT_MARK("MMS-API-06 after ModApiUtil::Initialize");
+	PS3_SCRIPT_MARK("MMS-API-06 before ModApiMainMenuSound::Initialize");
 	ModApiMainMenuSound::Initialize(L, top);
+	PS3_SCRIPT_MARK("MMS-API-07 after ModApiMainMenuSound::Initialize");
+	PS3_SCRIPT_MARK("MMS-API-07 before ModApiHttp::Initialize");
 	ModApiHttp::Initialize(L, top);
+	PS3_SCRIPT_MARK("MMS-API-08 after ModApiHttp::Initialize");
 
 	asyncEngine.registerStateInitializer(registerLuaClasses);
 	asyncEngine.registerStateInitializer(ModApiMenuCommon::InitializeAsync);

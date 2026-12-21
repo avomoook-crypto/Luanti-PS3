@@ -765,17 +765,18 @@ void OpenGLProcedures::LoadAllProcedures(video::IContextManager *cmgr)
 	if (!NamedBufferPageCommitment) NamedBufferPageCommitment = (PFNGLNAMEDBUFFERPAGECOMMITMENTPROC_MT)cmgr->getProcAddress("glNamedBufferPageCommitmentARB");
 	if (!TexPageCommitment) TexPageCommitment = (PFNGLTEXPAGECOMMITMENTPROC_MT)cmgr->getProcAddress("glTexPageCommitmentARB");
 
-	/* OpenGL 3 & ES 3 way to enumerate extensions */
 	IRR_PS3_GL_MARK("D4M after OpenGL procedure lookups");
+#ifdef _IRR_PS3_PLATFORM_
+	// RSXGL's glGetIntegerv(GL_NUM_EXTENSIONS) currently stalls on this
+	// PS3 context. The PS3 renderer uses the OpenGL 3.1 core feature set;
+	// leave optional extension capabilities disabled rather than blocking
+	// driver construction during extension discovery.
+	IRR_PS3_GL_MARK("D4Q skipping extension enumeration on PS3");
+	return;
+#else
+	/* OpenGL 3 & ES 3 way to enumerate extensions */
 	GLint ext_count = 0;
-	IRR_PS3_GL_MARK("D4N before GL_NUM_EXTENSIONS query");
 	GetIntegerv(NUM_EXTENSIONS, &ext_count);
-	IRR_PS3_GL_MARK("D4O after GL_NUM_EXTENSIONS query");
-	// Clear errors which are raised when extension enumeration is unsupported.
-	// Never use an unbounded drain loop: a driver that keeps reporting an error
-	// must not prevent Luanti from reaching its fallback extension query.
-	for (unsigned int i = 0; i < 16 && GetError() != GL.NO_ERROR; ++i) {}
-	IRR_PS3_GL_MARK("D4P after bounded GL error drain");
 	if (ext_count < 0 || ext_count > 4096)
 		ext_count = 0;
 	extensions.reserve(static_cast<size_t>(ext_count));
@@ -788,6 +789,7 @@ void OpenGLProcedures::LoadAllProcedures(video::IContextManager *cmgr)
 		return;
 
 	/* OpenGL 2 / ES 2 way to enumerate extensions */
+#endif
 	auto ext_str = GetString(EXTENSIONS);
 	if (!ext_str)
 		return;

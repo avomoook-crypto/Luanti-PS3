@@ -5,6 +5,10 @@
 #include "MaterialRenderer.h"
 #ifdef _IRR_PS3_PLATFORM_
 #include <cstdio>
+extern void ps3_boot_mark(const char *message);
+#define PS3_GL_SHADER_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_GL_SHADER_MARK(message) ((void)0)
 #endif
 
 #include "EVertexAttributes.h"
@@ -105,24 +109,41 @@ void COpenGL3MaterialRenderer::init(s32 &outMaterialTypeNr,
 {
 	outMaterialTypeNr = -1;
 
+	PS3_GL_SHADER_MARK("GLSHADER-0 before GL.CreateProgram");
 	Program = GL.CreateProgram();
+	PS3_GL_SHADER_MARK(Program ? "GLSHADER-1 GL.CreateProgram succeeded" :
+		"GLSHADER-1 GL.CreateProgram returned zero");
 
 	if (!Program)
 		return;
 
-	if (vertexShaderProgram)
-		if (!createShader(GL_VERTEX_SHADER, vertexShaderProgram, debugName))
+	if (vertexShaderProgram) {
+		PS3_GL_SHADER_MARK("GLSHADER-2 before vertex createShader");
+		if (!createShader(GL_VERTEX_SHADER, vertexShaderProgram, debugName)) {
+			PS3_GL_SHADER_MARK("GLSHADER-3 vertex createShader FAILED");
 			return;
+		}
+		PS3_GL_SHADER_MARK("GLSHADER-3 vertex createShader succeeded");
+	}
 
-	if (pixelShaderProgram)
-		if (!createShader(GL_FRAGMENT_SHADER, pixelShaderProgram, debugName))
+	if (pixelShaderProgram) {
+		PS3_GL_SHADER_MARK("GLSHADER-4 before fragment createShader");
+		if (!createShader(GL_FRAGMENT_SHADER, pixelShaderProgram, debugName)) {
+			PS3_GL_SHADER_MARK("GLSHADER-5 fragment createShader FAILED");
 			return;
+		}
+		PS3_GL_SHADER_MARK("GLSHADER-5 fragment createShader succeeded");
+	}
 
 	for (u32 i = 0; i < EVA_COUNT; ++i)
 		GL.BindAttribLocation(Program, i, sBuiltInVertexAttributeNames[i]);
 
-	if (!linkProgram(debugName))
+	PS3_GL_SHADER_MARK("GLSHADER-6 before linkProgram");
+	if (!linkProgram(debugName)) {
+		PS3_GL_SHADER_MARK("GLSHADER-7 linkProgram FAILED");
 		return;
+	}
+	PS3_GL_SHADER_MARK("GLSHADER-7 linkProgram succeeded");
 
 	if (debugName)
 		Driver->irrGlObjectLabel(GL_PROGRAM, Program, debugName);
@@ -206,13 +227,24 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 	os::Printer::log(message, ELL_INFORMATION);
 #endif
 	if (Program) {
+		PS3_GL_SHADER_MARK(shaderType == GL_VERTEX_SHADER ?
+			"GLSHADER-8 before GL.CreateShader vertex" :
+			"GLSHADER-8 before GL.CreateShader fragment");
 		GLuint shaderHandle = GL.CreateShader(shaderType);
+		PS3_GL_SHADER_MARK(shaderHandle ?
+			"GLSHADER-9 GL.CreateShader returned handle" :
+			"GLSHADER-9 GL.CreateShader returned zero");
 		GL.ShaderSource(shaderHandle, 1, &shader, NULL);
+		PS3_GL_SHADER_MARK("GLSHADER-10 GL.ShaderSource returned");
 		GL.CompileShader(shaderHandle);
+		PS3_GL_SHADER_MARK("GLSHADER-11 GL.CompileShader returned");
 
 		GLint status = 0;
 
 		GL.GetShaderiv(shaderHandle, GL_COMPILE_STATUS, &status);
+		PS3_GL_SHADER_MARK(status == GL_TRUE ?
+			"GLSHADER-12 shader compile status TRUE" :
+			"GLSHADER-12 shader compile status FALSE");
 
 		if (status != GL_TRUE) {
 #ifdef _IRR_PS3_PLATFORM_
@@ -233,6 +265,9 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 			if (maxLength) {
 				GLchar *infoLog = new GLchar[maxLength];
 				GL.GetShaderInfoLog(shaderHandle, maxLength, &length, infoLog);
+				infoLog[maxLength - 1] = '\0';
+				PS3_GL_SHADER_MARK("GLSHADER-13 compiler info log follows");
+				PS3_GL_SHADER_MARK(reinterpret_cast<const char *>(infoLog));
 				os::Printer::log(reinterpret_cast<const c8 *>(infoLog), ELL_ERROR);
 				delete[] infoLog;
 			}
@@ -241,6 +276,7 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 		}
 
 		GL.AttachShader(Program, shaderHandle);
+		PS3_GL_SHADER_MARK("GLSHADER-14 GL.AttachShader returned");
 	}
 
 	return true;
@@ -249,11 +285,15 @@ bool COpenGL3MaterialRenderer::createShader(GLenum shaderType, const char *shade
 bool COpenGL3MaterialRenderer::linkProgram(const c8 *debugName)
 {
 	if (Program) {
+		PS3_GL_SHADER_MARK("GLSHADER-15 before GL.LinkProgram");
 		GL.LinkProgram(Program);
+		PS3_GL_SHADER_MARK("GLSHADER-16 GL.LinkProgram returned");
 
 		GLint status = 0;
 
 		GL.GetProgramiv(Program, GL_LINK_STATUS, &status);
+		PS3_GL_SHADER_MARK(status ? "GLSHADER-17 program link status TRUE" :
+			"GLSHADER-17 program link status FALSE");
 
 		if (!status) {
 #ifdef _IRR_PS3_PLATFORM_
@@ -273,6 +313,9 @@ bool COpenGL3MaterialRenderer::linkProgram(const c8 *debugName)
 			if (maxLength) {
 				GLchar *infoLog = new GLchar[maxLength];
 				GL.GetProgramInfoLog(Program, maxLength, &length, infoLog);
+				infoLog[maxLength - 1] = '\0';
+				PS3_GL_SHADER_MARK("GLSHADER-18 linker info log follows");
+				PS3_GL_SHADER_MARK(reinterpret_cast<const char *>(infoLog));
 				os::Printer::log(reinterpret_cast<const c8 *>(infoLog), ELL_ERROR);
 				delete[] infoLog;
 			}
@@ -291,7 +334,9 @@ bool COpenGL3MaterialRenderer::linkProgram(const c8 *debugName)
 
 		GLint num = 0;
 
+		PS3_GL_SHADER_MARK("GLSHADER-19 before GL_ACTIVE_UNIFORMS query");
 		GL.GetProgramiv(Program, GL_ACTIVE_UNIFORMS, &num);
+		PS3_GL_SHADER_MARK("GLSHADER-20 GL_ACTIVE_UNIFORMS query returned");
 
 		if (num == 0)
 			return true;

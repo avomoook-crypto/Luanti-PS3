@@ -98,6 +98,18 @@ def main():
     print("Unique GL procedure members used: %d" % len(rows))
     print("RSXGL exported gl* symbols: %d" % len(exported))
     print("")
+    print("Complete RSXGL gl* export list:")
+    print(" ".join(sorted(exported)))
+    print("")
+    probes = (
+        "glCreateShader", "glLinkProgram", "glBindVertexArray",
+        "glDrawArrays", "glDrawElements", "glDrawRangeElements",
+        "glClearDepthf", "glDepthRangef",
+    )
+    print("Requested core-path probes:")
+    for probe in probes:
+        print("%-24s %s" % (probe, "FOUND" if probe in exported else "MISSING"))
+    print("")
     for member, symbol, status in rows:
         print("%-28s %-38s %s" % (member, symbol, status))
 

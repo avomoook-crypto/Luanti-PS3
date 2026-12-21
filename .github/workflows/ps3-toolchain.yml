@@ -670,6 +670,8 @@ jobs:
           "$PS3DEV/bin/pkg" --contentid "$CONTENTID" "$pkgroot" "$build_pkg"
           "$PS3DEV/bin/pkg" -l "$build_pkg" | tee "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -q "USRDIR/EBOOT.BIN" "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "USRDIR/textures/base/pack/logo.png" "$RUNNER_TEMP/luanti-pkg-list.txt"
+          grep -q "USRDIR/builtin/init.lua" "$RUNNER_TEMP/luanti-pkg-list.txt"
           grep -q "PARAM.SFO" "$RUNNER_TEMP/luanti-pkg-list.txt"
           cp "$build_pkg" "$gnpdrm_pkg"
           "$PS3DEV/bin/package_finalize" "$gnpdrm_pkg"

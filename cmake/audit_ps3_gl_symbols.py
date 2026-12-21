@@ -129,6 +129,12 @@ def main():
                 "and %d exported gl* symbols.\n" %
                 (scanned, len(rows), len(exported))
             )
+            output.write("\n### Explicit core-path probes\n\n")
+            for probe in probes:
+                output.write("- %s: **%s**\n" %
+                             (probe, "FOUND" if probe in exported else "MISSING"))
+            output.write("\n### Complete RSXGL gl* export list\n\n")
+            output.write(", ".join(sorted(exported)) + "\n")
 
     if missing_map or missing_export:
         print("")

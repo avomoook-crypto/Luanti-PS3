@@ -930,13 +930,34 @@ std::string AbsolutePath(const std::string &path)
 	else if (!PathExists(path))
 		return "";
 	char *abs_path = _fullpath(NULL, path.c_str(), MAX_PATH);
-#else
-	ps3_fs_trace("FS-RP-01 before realpath", path);
-	char *abs_path = realpath(path.c_str(), NULL);
-	if (!abs_path) {
-		ps3_fs_trace("FS-RP-02 realpath NULL", path);
+#elif defined(__PS3__)
+	// Newlib's realpath() can stall on the PS3 filesystem. Luanti only needs
+	// a canonical absolute path here, so normalize components ourselves and
+	// use stat() to retain the existing "must exist" behavior.
+	std::string candidate = path;
+	if (!IsPathAbsolute(candidate)) {
+		char cwd[4096];
+		PS3_FS_MARK("FS-RP-01 before getcwd");
+		if (!getcwd(cwd, sizeof(cwd))) {
+			PS3_FS_MARK("FS-RP-02 getcwd failed");
+			return "";
+		}
+		PS3_FS_MARK("FS-RP-03 after getcwd");
+		candidate = std::string(cwd) + DIR_DELIM + candidate;
+	}
+	candidate = RemoveRelativePathComponents(candidate);
+	struct stat path_stat{};
+	PS3_FS_MARK("FS-RP-04 before stat");
+	if (stat(candidate.c_str(), &path_stat) != 0) {
+		PS3_FS_MARK("FS-RP-05 stat failed");
 		return "";
 	}
+	PS3_FS_MARK("FS-RP-06 PS3 lexical path resolved");
+	return candidate;
+#else
+	char *abs_path = realpath(path.c_str(), NULL);
+	if (!abs_path)
+		return "";
 #endif
 	if (!abs_path)
 		return "";

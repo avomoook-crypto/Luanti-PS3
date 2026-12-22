@@ -923,13 +923,14 @@ std::string RemoveRelativePathComponents(std::string path)
 
 std::string AbsolutePath(const std::string &path)
 {
+	char *abs_path = nullptr;
 #ifdef _WIN32
 	// handle behavior differences on windows
 	if (path.empty())
 		return "";
 	else if (!PathExists(path))
 		return "";
-	char *abs_path = _fullpath(NULL, path.c_str(), MAX_PATH);
+	abs_path = _fullpath(NULL, path.c_str(), MAX_PATH);
 #elif defined(__PS3__)
 	// Newlib's realpath() can stall on the PS3 filesystem. Luanti only needs
 	// a canonical absolute path here, so normalize components ourselves and
@@ -957,7 +958,7 @@ std::string AbsolutePath(const std::string &path)
 	PS3_FS_MARK("FS-RP-06 PS3 lexical path resolved");
 	return candidate;
 #else
-	char *abs_path = realpath(path.c_str(), NULL);
+	abs_path = realpath(path.c_str(), NULL);
 	if (!abs_path)
 		return "";
 #endif

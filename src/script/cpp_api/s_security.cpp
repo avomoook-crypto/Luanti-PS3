@@ -18,6 +18,7 @@
 #include "constants.h"
 
 #include <cerrno>
+#include <atomic>
 #include <string>
 #include <algorithm>
 #include <iostream>
@@ -28,6 +29,8 @@ extern void ps3_boot_mark(const char *message);
 #else
 #define PS3_SECURITY_MARK(message) ((void)0)
 #endif
+
+extern std::atomic<int> g_ps3_fs_trace_depth;
 
 
 
@@ -752,8 +755,62 @@ bool ScriptApiSecurity::safeLoadFile(lua_State *L, const char *path, const char 
 
 	// Check sha256 if it's a builtin file
 	PS3_SECURITY_MARK("SEC-LOAD-03 before builtin SHA256 check");
+	std::string path_local;
+	PS3_SECURITY_MARK("SEC-HASH-01 before MakePathRelativeTo");
+	{
+		struct TraceScope {
+			TraceScope()
+			{
+				g_ps3_fs_trace_depth.fetch_add(1, std::memory_order_relaxed);
+			}
+			~TraceScope()
+			{
+				g_ps3_fs_trace_depth.fetch_sub(1, std::memory_order_relaxed);
+			}
+		} trace_scope;
+		(void)trace_scope;
+		path_local = fs::MakePathRelativeTo(path, ScriptApiBase::getBuiltinLuaPath());
+	}
+	PS3_SECURITY_MARK("SEC-HASH-02 after MakePathRelativeTo");
+
+#if defined(__PS3__)
+	// Run multi-block tests once, after path resolution, so a path hang cannot
+	// hide their result and the test does not repeat for every loaded script.
+	static std::atomic<bool> sha256_multiblock_test_done{false};
+	bool expected = false;
+	if (sha256_multiblock_test_done.compare_exchange_strong(
+			expected, true, std::memory_order_relaxed)) {
+		PS3_SECURITY_MARK("SELFTEST-SHA256MB-01 before 56-byte vector");
+		const std::string nist_input =
+				"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+		const std::string nist_expected =
+				"248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1";
+		const std::string nist_actual = hex_encode(hashing::sha256(nist_input));
+		if (nist_actual == nist_expected) {
+			PS3_SECURITY_MARK("SELFTEST-SHA256MB-02 56-byte PASS");
+		} else {
+			errorstream << "PS3 SHA256 56-byte self-test FAILED: "
+					<< nist_actual << std::endl;
+			PS3_SECURITY_MARK("SELFTEST-SHA256MB-02 56-byte FAIL");
+		}
+
+		PS3_SECURITY_MARK("SELFTEST-SHA256MB-03 before 3000-byte vector");
+		const std::string long_input(3000, 'a');
+		const std::string long_expected =
+				"556ac82f23f64d2f41b3fb3b9a171791364021aa95c0af6df9e2b5e1d88c8038";
+		const std::string long_actual = hex_encode(hashing::sha256(long_input));
+		if (long_actual == long_expected) {
+			PS3_SECURITY_MARK("SELFTEST-SHA256MB-04 3000-byte PASS");
+		} else {
+			errorstream << "PS3 SHA256 3000-byte self-test FAILED: "
+					<< long_actual << std::endl;
+			PS3_SECURITY_MARK("SELFTEST-SHA256MB-04 3000-byte FAIL");
+		}
+		PS3_SECURITY_MARK("SELFTEST-SHA256MB-05 complete");
+	}
+#endif
+
 	do {
-		auto path_local = fs::MakePathRelativeTo(path, ScriptApiBase::getBuiltinLuaPath());
 		if (path_local.empty())
 			break; // not in builtin
 		str_replace(path_local, DIR_DELIM_CHAR, '/');

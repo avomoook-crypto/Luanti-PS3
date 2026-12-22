@@ -54,6 +54,25 @@ extern "C" int lstat(const char *path, struct stat *buffer);
 #define LAST_OS_ERROR() strerror(errno)
 #endif
 
+#ifdef __PS3__
+extern void ps3_boot_mark(const char *message);
+#define PS3_FS_MARK(message) ps3_boot_mark(message)
+#else
+#define PS3_FS_MARK(message) ((void)0)
+#endif
+
+// Diagnostic tracing is enabled only around builtin path resolution.
+std::atomic<int> g_ps3_fs_trace_depth{0};
+
+static void ps3_fs_trace(const char *tag, const std::string &value)
+{
+	if (g_ps3_fs_trace_depth.load(std::memory_order_relaxed) == 0)
+		return;
+	char buffer[320];
+	std::snprintf(buffer, sizeof(buffer), "%s [%s]", tag, value.c_str());
+	PS3_FS_MARK(buffer);
+}
+
 namespace fs
 {
 
@@ -788,10 +807,14 @@ bool PathStartsWith(const std::string &path, const std::string &prefix)
 
 std::string MakePathRelativeTo(const std::string &child, const std::string &parent)
 {
+	ps3_fs_trace("FS-REL-01 before child AbsolutePathPartial", child);
 	std::string child_abs = fs::AbsolutePathPartial(child);
+	ps3_fs_trace("FS-REL-02 after child AbsolutePathPartial", child_abs);
+	ps3_fs_trace("FS-REL-03 before parent AbsolutePathPartial", parent);
 	std::string parent_abs = fs::AbsolutePathPartial(parent);
-	if (child.empty() || parent.empty())
-		return ""; // error
+	ps3_fs_trace("FS-REL-04 after parent AbsolutePathPartial", parent_abs);
+	if (child_abs.empty() || parent_abs.empty())
+		return ""; // resolution error
 
 	if (!fs::PathStartsWith(child_abs, parent_abs))
 		return ""; // not child
@@ -908,7 +931,12 @@ std::string AbsolutePath(const std::string &path)
 		return "";
 	char *abs_path = _fullpath(NULL, path.c_str(), MAX_PATH);
 #else
+	ps3_fs_trace("FS-RP-01 before realpath", path);
 	char *abs_path = realpath(path.c_str(), NULL);
+	if (!abs_path) {
+		ps3_fs_trace("FS-RP-02 realpath NULL", path);
+		return "";
+	}
 #endif
 	if (!abs_path)
 		return "";
@@ -925,6 +953,7 @@ std::string AbsolutePath(const std::string &path)
 #else
 	std::string abs_path_str(abs_path);
 	free(abs_path);
+	ps3_fs_trace("FS-RP-03 after realpath/free", abs_path_str);
 	// POSIX absolute paths have '/' as their root component.
 	while (abs_path_str.length() > 1 && IsDirDelimiter(abs_path_str.back()))
 		abs_path_str.pop_back();
@@ -944,10 +973,18 @@ std::string AbsolutePathPartial(const std::string &path)
 	std::string cur_path = path;
 	std::string removed;
 	while (abs_path.empty() && !cur_path.empty()) {
+		ps3_fs_trace("FS-APP-01 iteration", cur_path);
 		std::string component;
-		cur_path = RemoveLastPathComponent(cur_path, &component);
+		std::string next_path = RemoveLastPathComponent(cur_path, &component);
+		ps3_fs_trace("FS-APP-02 next", next_path);
+		if (next_path.size() >= cur_path.size()) {
+			PS3_FS_MARK("FS-APP-03 NO PROGRESS");
+			return "";
+		}
+		cur_path = std::move(next_path);
 		removed = component + (removed.empty() ? "" : DIR_DELIM + removed);
 		abs_path = AbsolutePath(cur_path);
+		ps3_fs_trace("FS-APP-04 retry result", abs_path);
 	}
 	// If we had a relative path that does not exist, it needs to be joined with cwd
 	if (cur_path.empty() && !IsPathAbsolute(path))

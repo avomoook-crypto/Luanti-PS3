@@ -934,6 +934,8 @@ std::string AbsolutePath(const std::string &path)
 	// Newlib's realpath() can stall on the PS3 filesystem. Luanti only needs
 	// a canonical absolute path here, so normalize components ourselves and
 	// use stat() to retain the existing "must exist" behavior.
+	if (path.empty())
+		return "";
 	std::string candidate = path;
 	if (!IsPathAbsolute(candidate)) {
 		char cwd[4096];

@@ -47,6 +47,9 @@ private:
 	static int l_delete_world(lua_State *L);
 
 	static int l_get_worlds(lua_State *L);
+#if defined(__PS3__)
+	static int l_ps3_checkpoint(lua_State *L);
+#endif
 
 	static int l_get_mapgen_names(lua_State *L);
 

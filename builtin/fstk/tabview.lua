@@ -175,8 +175,12 @@ end
 
 --------------------------------------------------------------------------------
 local function switch_to_tab(self, index)
+	-- Before the first show, a restored tab has not been entered yet.
+	-- Defer both callbacks until show_tabview() so ENTER runs exactly once.
+	local call_callbacks = self.has_been_shown or not self.hidden
+
 	--first call on_change for tab to leave
-	if self.tablist[self.last_tab_index].on_change ~= nil then
+	if call_callbacks and self.tablist[self.last_tab_index].on_change ~= nil then
 		self.tablist[self.last_tab_index].on_change("LEAVE",
 				self.current_tab, self.tablist[index].name)
 	end
@@ -191,7 +195,7 @@ local function switch_to_tab(self, index)
 	end
 
 	-- call for tab to enter
-	if self.tablist[index].on_change ~= nil then
+	if call_callbacks and self.tablist[index].on_change ~= nil then
 		self.tablist[index].on_change("ENTER",
 				old_tab,self.current_tab)
 	end
@@ -235,6 +239,7 @@ end
 --------------------------------------------------------------------------------
 local function show_tabview(self)
 	self.hidden=false
+	self.has_been_shown=true
 
 	-- call for tab to enter
 	if self.tablist[self.last_tab_index].on_change ~= nil then
@@ -284,6 +289,7 @@ function tabview_create(name, size, tabheaderpos)
 
 	self.fixed_size     = true
 	self.hidden         = true
+	self.has_been_shown = false
 	self.current_tab    = nil
 	self.last_tab_index = 1
 	self.tablist        = {}

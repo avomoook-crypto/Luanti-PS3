@@ -32,6 +32,10 @@
 #include <cassert>
 #include <iostream>
 
+#if defined(__PS3__)
+extern void ps3_boot_mark(const char *message);
+#endif
+
 /******************************************************************************/
 std::string ModApiMainMenu::getTextData(lua_State *L, const std::string &name)
 {
@@ -279,10 +283,25 @@ int ModApiMainMenu::l_get_table_index(lua_State *L)
 	return 1;
 }
 
+#if defined(__PS3__)
+int ModApiMainMenu::l_ps3_checkpoint(lua_State *L)
+{
+	const char *message = luaL_checkstring(L, 1);
+	ps3_boot_mark(message);
+	return 0;
+}
+#endif
+
 /******************************************************************************/
 int ModApiMainMenu::l_get_worlds(lua_State *L)
 {
+#if defined(__PS3__)
+	ps3_boot_mark("PS3-MM-NATIVE 01 l_get_worlds entered");
+#endif
 	std::vector<WorldSpec> worlds = getAvailableWorlds();
+#if defined(__PS3__)
+	ps3_boot_mark("PS3-MM-NATIVE 02 getAvailableWorlds returned");
+#endif
 
 	lua_newtable(L);
 	int top = lua_gettop(L);
@@ -309,6 +328,9 @@ int ModApiMainMenu::l_get_worlds(lua_State *L)
 		lua_settable(L, top);
 		index++;
 	}
+#if defined(__PS3__)
+	ps3_boot_mark("PS3-MM-NATIVE 03 l_get_worlds table complete");
+#endif
 	return 1;
 }
 
@@ -1137,6 +1159,9 @@ void ModApiMainMenu::Initialize(lua_State *L, int top)
 	API_FCT(get_textlist_index);
 	API_FCT(get_table_index);
 	API_FCT(get_worlds);
+#if defined(__PS3__)
+	API_FCT(ps3_checkpoint);
+#endif
 	API_FCT(get_games);
 	API_FCT(get_content_info);
 	API_FCT(get_mod_list);

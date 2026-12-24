@@ -1024,13 +1024,27 @@ bool ScriptApiSecurity::checkPathWithGamedef(lua_State *L,
 
 int ScriptApiSecurity::sl_g_dofile(lua_State *L)
 {
+#if defined(__PS3__)
+	const char *dofile_path = lua_tostring(L, 1);
+	if (dofile_path) {
+		std::string marker("SEC-DOFILE-01 enter: ");
+		marker += dofile_path;
+		PS3_SECURITY_MARK(marker.c_str());
+	} else {
+		PS3_SECURITY_MARK("SEC-DOFILE-01 enter: (non-string path)");
+	}
+#endif
 	int nret = sl_g_loadfile(L);
+	PS3_SECURITY_MARK("SEC-DOFILE-02 after sl_g_loadfile");
 	if (nret != 1) {
+		PS3_SECURITY_MARK("SEC-DOFILE-ERR loadfile returned unexpected result");
 		lua_error(L);
 		// code after this function isn't executed
 	}
 	int top_precall = lua_gettop(L);
+	PS3_SECURITY_MARK("SEC-DOFILE-03 before lua_call");
 	lua_call(L, 0, LUA_MULTRET);
+	PS3_SECURITY_MARK("SEC-DOFILE-04 after lua_call");
 	// Return number of arguments returned by the function,
 	// adjusting for the function being poped.
 	return lua_gettop(L) - (top_precall - 1);

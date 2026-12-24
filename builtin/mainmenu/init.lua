@@ -64,6 +64,7 @@ local function main_event_handler(tabview, event)
 end
 
 local function init_globals()
+	print("PS3-MM 01 init_globals entered")
 	-- Permanent warning if on an unoptimized debug build
 	if core.is_debug_build() then
 		local set_topleft_text = core.set_topleft_text
@@ -77,8 +78,14 @@ local function init_globals()
 	-- Init gamedata
 	gamedata.worldindex = 0
 
+	print("PS3-MM 02 before worldlist filterlist.create")
 	menudata.worldlist = filterlist.create(
-		core.get_worlds,
+		function()
+			print("PS3-MM 03 before core.get_worlds")
+			local worlds = core.get_worlds()
+			print("PS3-MM 04 after core.get_worlds")
+			return worlds
+		end,
 		compare_worlds,
 		-- Unique id comparison function
 		function(element, uid)
@@ -100,20 +107,28 @@ local function init_globals()
 		end
 	)
 
+	print("PS3-MM 05 after worldlist create")
 	menudata.worldlist:add_sort_mechanism("alphabetic", sort_worlds_alphabetic)
+	print("PS3-MM 06 after add_sort_mechanism")
 	menudata.worldlist:set_sortmode("alphabetic")
+	print("PS3-MM 07 after set_sortmode")
 
 	mm_game_theme.init()
+	print("PS3-MM 08 after game_theme.init")
 	mm_game_theme.set_engine() -- This is just a fallback.
+	print("PS3-MM 09 after game_theme.set_engine")
 
 	-- Create main tabview
+	print("PS3-MM 10 before tabview_create")
 	local tv_main = tabview_create("maintab", {x = MAIN_TAB_W, y = MAIN_TAB_H}, {x = 0, y = 0})
+	print("PS3-MM 11 after tabview_create")
 
 	tv_main:set_autosave_tab(true)
 	tv_main:add(tabs.local_game)
 	tv_main:add(tabs.play_online)
 	tv_main:add(tabs.content)
 	tv_main:add(tabs.about)
+	print("PS3-MM 12 after adding tabs")
 
 	tv_main:set_global_event_handler(main_event_handler)
 	tv_main:set_fixed_size(false)
@@ -136,9 +151,13 @@ local function init_globals()
 		end,
 	})
 
+	print("PS3-MM 13 before ui.set_default")
 	ui.set_default("maintab")
+	print("PS3-MM 14 before tv_main.show")
 	tv_main:show()
+	print("PS3-MM 15 after tv_main.show")
 	ui.update()
+	print("PS3-MM 16 after ui.update")
 
 	-- synchronous, chain parents to only show one at a time
 	local parent = tv_main
@@ -147,7 +166,10 @@ local function init_globals()
 
 	-- asynchronous, will only be shown if we're still on "maintab"
 	check_new_version()
+	print("PS3-MM 17 init_globals complete")
 end
 
 assert(os.execute == nil)
+print("PS3-MM 00 after tab definitions; before init_globals")
 init_globals()
+print("PS3-MM 18 mainmenu init complete")
